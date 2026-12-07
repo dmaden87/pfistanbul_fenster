@@ -9,7 +9,6 @@ import type { Kostensaetze, SatzSchluessel } from '../../types'
 import { AdminBereiche, type AdminBereich } from '../admin/AdminBereiche'
 import { datum } from '../admin/hilfen'
 import { SprachRahmen } from '../admin/SprachRahmen'
-import { SprachSchalter } from '../admin/SprachSchalter'
 import { useSprache } from '../admin/sprache'
 import './EinstellungenPage.css'
 
@@ -124,14 +123,15 @@ function EinstellungenMaske({ onWechsel }: Props) {
   const beispielKosten = entwurf ? selbstkostenMit({ ...entwurf, gueltigAb: '' }, 100, 150, 'normal', '2.8') : null
   const gespeichert = fassungen.filter((f) => f !== STAND_2026).slice().reverse()
 
-  const eurFeld = (feld: keyof Felder, beschriftung: string, id: string) => (
-    <div className="einst__feld">
-      <label htmlFor={id} className="field__label">{beschriftung}</label>
-      <div className="einst__eingabe">
-        <input id={id} className="input" inputMode="decimal" value={felder[feld]} onChange={setze(feld)} />
-        <span className="einst__einheit">EUR</span>
-      </div>
-      <span className="field__hint">≈ {inChf(feld)}</span>
+  /* Eine Zeile je Wert: Bezeichnung links, Feld, Einheit und Franken rechts - wie in Deniz' Skizze. */
+  const zeile = (feld: keyof Felder, beschriftung: string, einheit: 'EUR' | 'CHF', mitChf: boolean) => (
+    <div className="einst__zeile" key={feld}>
+      <label htmlFor={`einst-${feld}`}>{beschriftung}</label>
+      <input id={`einst-${feld}`} className="input" inputMode="decimal" value={felder[feld]} onChange={setze(feld)} />
+      <span className="einst__einheit">
+        <strong>{einheit}</strong>
+        {mitChf && <> ≈ {inChf(feld)}</>}
+      </span>
     </div>
   )
 
@@ -139,55 +139,39 @@ function EinstellungenMaske({ onWechsel }: Props) {
     <section className="section admin einst">
       <div className="shell">
         <AdminBereiche aktiv="einstellungen" onWechsel={onWechsel} />
-        <div className="admin__kopf">
-          <h1>{t.einstTitel}</h1>
-          <div className="admin__werkzeuge"><SprachSchalter /></div>
-        </div>
+        <h1 className="visually-hidden">{t.einstTitel}</h1>
 
         {angemeldet === false && <p className="admin__hinweis">{t.einstAnmelden}</p>}
 
         {angemeldet && (
           <form className="einst__form" onSubmit={speichern}>
-            <p className="einst__einleitung">{t.einstEinleitung}</p>
-            {!eigeneFassungVorhanden() && <p className="einst__hinweis">{t.einstNochNie}</p>}
-
-            <fieldset className="einst__block">
+            <fieldset className="einst__gruppe">
               <legend>{t.einstKostenM2}</legend>
-              <div className="einst__reihe einst__reihe--zwei">
-                {(['1.8', '2.8'] as const).flatMap((rahmen) => [
-                  <div key={`${rahmen}-n`}>{eurFeld(`${rahmen}|normal`, `${t.einstRahmen} ${rahmen} cm · ${t.einstGewebeNormal}`, `satz-${rahmen}-normal`)}</div>,
-                  <div key={`${rahmen}-e`}>{eurFeld(`${rahmen}|engmaschig`, `${t.einstRahmen} ${rahmen} cm · ${t.einstGewebeEng}`, `satz-${rahmen}-eng`)}</div>,
-                ])}
-              </div>
-              <div className="einst__feld einst__kurs">
-                <label htmlFor="kurs" className="field__label">{t.einstKurs}</label>
-                <div className="einst__eingabe">
-                  <input id="kurs" className="input" inputMode="decimal" value={felder.eurChf} onChange={setze('eurChf')} />
-                  <span className="einst__einheit">CHF</span>
-                </div>
-              </div>
+              {(['1.8', '2.8'] as const).flatMap((rahmen) => [
+                zeile(`${rahmen}|normal`, `${t.einstRahmen} ${rahmen} cm · ${t.einstGewebeNormal}`, 'EUR', true),
+                zeile(`${rahmen}|engmaschig`, `${t.einstRahmen} ${rahmen} cm · ${t.einstGewebeEng}`, 'EUR', true),
+              ])}
+              <div className="einst__trenner" />
+              {zeile('eurChf', t.einstKurs, 'CHF', false)}
             </fieldset>
 
-            <fieldset className="einst__block">
+            <fieldset className="einst__gruppe">
               <legend>{t.einstJeNetz}</legend>
-              <div className="einst__reihe">
-                {eurFeld('versandProNetzEur', t.einstVersand, 'versand')}
-                <div className="einst__feld">
-                  <label htmlFor="steuer" className="field__label">{t.einstSteuer}</label>
-                  <div className="einst__eingabe">
-                    <input id="steuer" className="input" inputMode="decimal" value={felder.steuerProNetzChf} onChange={setze('steuerProNetzChf')} />
-                    <span className="einst__einheit">CHF</span>
-                  </div>
-                </div>
-                {eurFeld('dritteProNetzEur', t.einstDritte, 'dritte')}
-              </div>
-              <p className="field__hint">{t.einstDritteHinweis}</p>
+              {zeile('versandProNetzEur', t.einstVersand, 'EUR', true)}
+              {zeile('steuerProNetzChf', t.einstSteuer, 'CHF', false)}
+              {zeile('dritteProNetzEur', t.einstDritte, 'EUR', true)}
+              <p className="einst__klein">{t.einstDritteHinweis}</p>
             </fieldset>
 
-            <div className="einst__beispiel" aria-live="polite">
-              <strong>{t.einstBeispiel}</strong>
-              <span>{t.einstSelbstkosten}: {beispielKosten !== null ? formatChf(beispielKosten) : '–'}</span>
-              <span>{t.einstRichtpreis}: {beispielKosten !== null ? formatChf(richtpreisAusKosten(beispielKosten)) : '–'}</span>
+            <div className="einst__fuss">
+              <div className="einst__beispiel" aria-live="polite">
+                <strong>{t.einstBeispiel}</strong>
+                <span>{t.einstSelbstkosten}: {beispielKosten !== null ? formatChf(beispielKosten) : '–'}</span>
+                <span>{t.einstRichtpreis}: {beispielKosten !== null ? formatChf(richtpreisAusKosten(beispielKosten)) : '–'}</span>
+              </div>
+              <button type="submit" className="btn" disabled={laeuft}>
+                {laeuft ? t.wirdGespeichert : t.einstSpeichern}
+              </button>
             </div>
 
             {meldung && (
@@ -195,9 +179,10 @@ function EinstellungenMaske({ onWechsel }: Props) {
                 {meldung.text}
               </p>
             )}
-            <button type="submit" className="btn" disabled={laeuft}>
-              {laeuft ? t.wirdGespeichert : t.einstSpeichern}
-            </button>
+            <p className="einst__klein">
+              {!eigeneFassungVorhanden() && <>{t.einstNochNie} </>}
+              {t.einstEinleitung}
+            </p>
           </form>
         )}
 

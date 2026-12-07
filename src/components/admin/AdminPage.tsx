@@ -21,7 +21,6 @@ import { Quittung } from './Quittung'
 import { NeueBestellung } from './NeueBestellung'
 import { SprachRahmen } from './SprachRahmen'
 import { AdminBereiche, type AdminBereich } from './AdminBereiche'
-import { SprachSchalter } from './SprachSchalter'
 import { fuelle, useSprache } from './sprache'
 import './AdminPage.css'
 
@@ -432,13 +431,6 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
             </p>
           </div>
           <div className="admin__werkzeuge">
-            {/*
-              Der Sprachschalter steht ganz vorn und nicht in einem Menue:
-              Ufuk soll ihn beim ersten Blick finden, nicht suchen. Die Wahl
-              bleibt ueber Besuche hinweg gespeichert – und gilt auch fuer
-              den Bereich "Zahlen" nebenan.
-            */}
-            <SprachSchalter />
             <button type="button" className="btn" onClick={() => setErfassen((e) => !e)}>
               {erfassen ? t.erfassenSchliessen : t.bestellungErfassen}
             </button>

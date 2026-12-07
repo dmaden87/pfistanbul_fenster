@@ -1,19 +1,58 @@
-/* Die Leiste der drei Bereiche des Admins. Farben aus src/styles/tokens.css. */
+/* Die Kopfzeile des Admins. Farben aus src/styles/tokens.css. */
+
+.admin-kopfleiste {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.admin-kopfleiste__marke {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--accent-ink);
+}
+
+.admin-kopfleiste__name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.admin-kopfleiste__name strong {
+  font-family: var(--font-display);
+  font-size: var(--step-0);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.admin-kopfleiste__name span {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
 
 .admin-bereiche {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 9.5rem));
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
 }
 
 .admin-bereiche__knopf {
-  min-height: 36px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-full);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
   background: var(--surface);
-  color: var(--text);
+  color: var(--accent-ink);
   font: inherit;
   font-size: var(--step--1);
   font-weight: 600;
@@ -21,11 +60,11 @@
 }
 
 .admin-bereiche__knopf:hover {
-  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
-.admin-bereiche__knopf--aktiv {
-  border-color: var(--accent);
+.admin-bereiche__knopf--aktiv,
+.admin-bereiche__knopf--aktiv:hover {
   background: var(--accent);
   color: var(--accent-contrast);
   cursor: default;
@@ -34,4 +73,17 @@
 .admin-bereiche__knopf:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Schmal: Marke und Sprache oben, die Bereiche darunter ueber die ganze Breite. */
+@media (max-width: 40rem) {
+  .admin-kopfleiste {
+    grid-template-columns: 1fr auto;
+  }
+
+  .admin-bereiche {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

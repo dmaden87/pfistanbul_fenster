@@ -23,7 +23,6 @@ import { KostenEditor } from './KostenEditor'
 import { AuslagenListe } from './AuslagenListe'
 import { SprachRahmen } from '../admin/SprachRahmen'
 import { AdminBereiche, type AdminBereich } from '../admin/AdminBereiche'
-import { SprachSchalter } from '../admin/SprachSchalter'
 import { fuelle, useSprache } from '../admin/sprache'
 import './ZahlenPage.css'
 
@@ -341,7 +340,6 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
         <div className="zahlen__kopf">
           <h1>{t.zahlenTitel}</h1>
           <div className="zahlen__kopfknoepfe">
-            <SprachSchalter />
             <button type="button" className="btn btn--quiet btn--sm" onClick={() => void laden()}>
               {t.aktualisieren}
             </button>
