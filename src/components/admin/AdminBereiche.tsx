@@ -1,5 +1,6 @@
 import { useSprache } from './sprache'
 import './AdminBereiche.css'
+import './kompakt.css'
 
 /**
  * Die drei Bereiche des Admins: Aufträge, Finanzen, Einstellungen.
