@@ -326,10 +326,6 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
             const a = await legeAuslageAn(neu)
             setAuslagen((l) => [a, ...l])
           }}
-          onAendern={async (id, teil) => {
-            const a = await aendereAuslage(id, teil)
-            setAuslagen((l) => l.map((x) => (x.id === id ? a : x)))
-          }}
           onEntfernen={async (id) => {
             await entferneAuslage(id)
             setAuslagen((l) => l.filter((x) => x.id !== id))

@@ -171,11 +171,9 @@ export function Abrechnen({
                     <div className="fwahlliste__hinweise">
                       {!k.kostenBeglichen && (
                         <button type="button" className="fchip fchip--warnung fchip--knopf" onClick={() => onKosten(b.id)}>
-                          {t.fKostenOffen} → {t.fKostenBegleichen}
+                          {t.fKostenOffen}
                         </button>
                       )}
-                      {k.nichtAusgeliefert && <span className="fchip fchip--warnung">{t.fNichtGeliefert}</span>}
-                      {k.nichtBezahlt && <span className="fchip fchip--warnung">{t.fNichtBezahltKunde}</span>}
                     </div>
                     {frage === b.id && (
                       <div className="ffrage">

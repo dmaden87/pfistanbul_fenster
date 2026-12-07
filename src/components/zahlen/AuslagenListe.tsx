@@ -22,14 +22,13 @@ const heute = () => new Date().toISOString().slice(0, 10)
 interface Props {
   auslagen: Auslage[]
   onAnlegen: (a: Omit<Auslage, 'id' | 'erfasstAm'>) => Promise<void>
-  onAendern: (id: string, teil: Partial<Auslage>) => Promise<void>
   onEntfernen: (id: string) => Promise<void>
   /** Die Kennungen der Auslagen, die in einer abgeschlossenen Abrechnung stehen. */
   abgerechnet: Set<string>
 }
 
 export function AuslagenListe({
-  auslagen, onAnlegen, onAendern, onEntfernen, abgerechnet,
+  auslagen, onAnlegen, onEntfernen, abgerechnet,
 }: Props) {
   const { t } = useSprache()
   const TITEL: Record<AuslagenKategorie, string> = {
@@ -61,39 +60,19 @@ export function AuslagenListe({
     setSendet(false)
   }
 
-  const summe = auslagen.reduce((s, a) => s + a.betragChf, 0)
-  const offen = auslagen.filter((a) => !a.bezahlt).reduce((s, a) => s + a.betragChf, 0)
-
   /*
-   * WAS ERLEDIGT IST, STEHT NICHT MEHR HIER.
-   *
-   * Es trug nur noch ein gesetztes Haekchen und sagte damit niemandem mehr
-   * etwas. Zwei Listen fuer dieselbe Sache, und die kuerzere ist die
-   * vollstaendigere: Diese hier beantwortet die einzige Frage, die sich
-   * taeglich stellt - was ist noch offen?
-   *
-   * ZUERST GALT DAS NUR FUER ABGERECHNETE, und das ging an der Wirklichkeit
-   * vorbei: Die elf Posten im Buch waren alle von Hand abgehakt worden,
-   * bevor es die erste Abrechnung gab. Sie blieben stehen, und es sah aus,
-   * als haette die Aenderung nie stattgefunden.
-   *
-   * GELOESCHT WIRD NICHTS. Ein Knopf holt die erledigten Zeilen zurueck -
-   * eine von Hand abgehakte Auslage steht in keinem Beleg, und wer sie
-   * ohne Rueckweg ausblendete, naehme ihr die einzige Spur.
+   * NUR WAS OFFEN IST. Abgerechnete und frueher von Hand abgehakte Ausgaben
+   * stehen in ihrer Abrechnung, nicht mehr hier (Deniz, Dezember 2026).
    */
-  const [zeigeErledigte, setZeigeErledigte] = useState(false)
-  const erledigt = (a: Auslage) => istErledigt(a, abgerechnet)
-  const sichtbar = zeigeErledigte ? auslagen : auslagen.filter((a) => !erledigt(a))
-  const versteckt = auslagen.filter(erledigt).length
+  const sichtbar = auslagen.filter((a) => !istErledigt(a, abgerechnet))
+  const summe = sichtbar.reduce((s, a) => s + a.betragChf, 0)
 
   return (
     <div className="fblock fauslagen">
       <h2>{t.zBetriebskostenTitel}</h2>
 
       <p className="zahlen__hinweis">
-        {fuelle(t.zBetriebskostenSatz, {
-          n: auslagen.length, summe: formatChf(summe), offen: formatChf(offen),
-        })}
+        {fuelle(t.zBetriebskostenSatz, { n: sichtbar.length, summe: formatChf(summe) })}
       </p>
 
       <form
@@ -131,21 +110,6 @@ export function AuslagenListe({
       </form>
       {fehler && <p className="form-status form-status--error">{fehler}</p>}
 
-      {/*
-        DAS AUSBLENDEN WIRD BENANNT. Eine Zeile, die verschwindet, ohne dass
-        jemand sagt warum, sieht aus wie ein verlorener Datensatz - und man
-        sucht sie in der Datenbank statt im Beleg.
-      */}
-      {versteckt > 0 && (
-        <p className="zahlen__hinweis">
-          {fuelle(versteckt === 1 ? t.zAusgeblendetEine : t.zAusgeblendet, { n: versteckt })}{' '}
-          <button type="button" className="btn btn--quiet btn--sm"
-            onClick={() => setZeigeErledigte((v) => !v)}>
-            {zeigeErledigte ? t.zErledigteVerbergen : t.zErledigteZeigen}
-          </button>
-        </p>
-      )}
-
       {sichtbar.length > 0 && (
         <div className="zahlen__rollen"><table className="zahlen__tabelle">
           <thead>
@@ -155,33 +119,17 @@ export function AuslagenListe({
               <th>{t.zKategorie}</th>
               <th className="zahlen__zahl">{t.zBetrag}</th>
               <th>{t.zAusgelegtVon}</th>
-              <th>{t.zZurueckbezahlt}</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {sichtbar.map((a) => (
-              <tr key={a.id} className={erledigt(a) ? 'zahlen__zeile--erledigt' : undefined}>
+              <tr key={a.id}>
                 <td data-titel={t.zDatum}>{a.am}</td>
                 <td data-titel={t.zWofuer}>{a.bezeichnung}</td>
                 <td data-titel={t.zKategorie}>{TITEL[a.kategorie]}</td>
                 <td data-titel={t.zBetrag} className="zahlen__zahl">{formatChf(a.betragChf)}</td>
                 <td data-titel={t.zAusgelegtVon}>{beteiligte[a.traeger]}</td>
-                <td data-titel={t.zZurueckbezahlt}>
-                  {/*
-                    EIN ABGERECHNETER POSTEN LAESST SICH HIER NICHT MEHR
-                    UMSTELLEN. Der Beleg sagte sonst "ausbezahlt" und das
-                    Buch "steht noch aus" - und keiner von beiden haette
-                    unrecht.
-                  */}
-                  <input
-                    type="checkbox"
-                    checked={a.bezahlt === true || abgerechnet.has(a.id)}
-                    disabled={abgerechnet.has(a.id)}
-                    title={abgerechnet.has(a.id) ? t.zAbgerechnetFest : undefined}
-                    onChange={(e) => void onAendern(a.id, { bezahlt: e.target.checked })}
-                  />
-                </td>
                 <td>
                   <button type="button" className="btn btn--quiet btn--sm"
                     onClick={() => void onEntfernen(a.id)}>

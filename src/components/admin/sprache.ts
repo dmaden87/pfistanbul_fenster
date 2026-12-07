@@ -819,8 +819,8 @@ const PAARE = {
     'Bugün itibarıyla: tüm kesin siparişler hesaplanmış, açık masraflar geri ödenmiş sayılır. Daha önce kapatılanlar burada görünmez – yukarıdaki işaretler bunun içindir.',
   ],
   zBetriebskostenSatz: [
-    '{n} Einträge, zusammen {summe} – davon {offen} noch nicht zurückbezahlt.',
-    '{n} kayıt, toplam {summe} – bunun {offen} tutarı henüz geri ödenmedi.',
+    '{n} offen, zusammen {summe}. Sie gehen mit der nächsten Abrechnung zurück.',
+    '{n} açık, toplam {summe}. Bir sonraki hesaplaşmada geri ödenir.',
   ],
   zDatum: ['Datum', 'Tarih'],
   zKategorie: ['Kategorie', 'Kategori'],
@@ -869,9 +869,7 @@ const PAARE = {
   fAbrechnen: ['Abrechnen', 'Hesaplaş'],
   fAbAuftraege: ['Aufträge', 'Siparişler'],
   fAbAusgaben: ['Betriebsausgaben', 'İşletme giderleri'],
-  fKostenOffen: ['Kosten offen', 'Masraf açık'],
-  fNichtGeliefert: ['noch nicht ausgeliefert', 'henüz teslim edilmedi'],
-  fNichtBezahltKunde: ['Kunde hat noch nicht bezahlt', 'Müşteri henüz ödemedi'],
+  fKostenOffen: ['Kosten noch nicht beglichen', 'Masraflar henüz ödenmedi'],
   fGiltAls: [
     'Mit dem Abrechnen gilt der Auftrag als ausgeliefert, montiert und bezahlt, und sein Status wird so gesetzt.',
     'Hesaplaşma ile sipariş teslim edilmiş, monte edilmiş ve ödenmiş sayılır; durumu buna göre değişir.',
