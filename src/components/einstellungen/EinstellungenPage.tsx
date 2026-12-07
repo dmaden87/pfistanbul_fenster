@@ -138,7 +138,11 @@ function EinstellungenMaske({ onWechsel }: Props) {
   return (
     <section className="section admin einst">
       <div className="shell">
-        <AdminBereiche aktiv="einstellungen" onWechsel={onWechsel} />
+        <AdminBereiche
+          aktiv="einstellungen"
+          onWechsel={onWechsel}
+          onAktualisieren={angemeldet ? () => void kostensaetzeLaden(true) : undefined}
+        />
         <h1 className="visually-hidden">{t.einstTitel}</h1>
 
         {angemeldet === false && <p className="admin__hinweis">{t.einstAnmelden}</p>}

@@ -336,13 +336,10 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
   return (
     <section className="section zahlen">
       <div className="shell">
-        <AdminBereiche aktiv="finanzen" onWechsel={onWechsel} />
+        <AdminBereiche aktiv="finanzen" onWechsel={onWechsel} onAktualisieren={() => void laden()} />
         <div className="zahlen__kopf">
           <h1>{t.zahlenTitel}</h1>
           <div className="zahlen__kopfknoepfe">
-            <button type="button" className="btn btn--quiet btn--sm" onClick={() => void laden()}>
-              {t.aktualisieren}
-            </button>
             <button type="button" className="btn btn--quiet btn--sm" onClick={onBack}>{t.zurueckZurSeite}</button>
           </div>
         </div>

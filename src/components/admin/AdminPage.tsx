@@ -422,7 +422,7 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
   return (
     <section className="section admin">
       <div className="shell">
-        <AdminBereiche aktiv="auftraege" onWechsel={onWechsel} />
+        <AdminBereiche aktiv="auftraege" onWechsel={onWechsel} onAktualisieren={() => void laden()} />
         <div className="admin__kopf">
           <div>
             <h1>{t.bestellungen}</h1>
@@ -433,9 +433,6 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
           <div className="admin__werkzeuge">
             <button type="button" className="btn" onClick={() => setErfassen((e) => !e)}>
               {erfassen ? t.erfassenSchliessen : t.bestellungErfassen}
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={laden}>
-              {t.aktualisieren}
             </button>
             {!demo && (
               <button
