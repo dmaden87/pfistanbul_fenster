@@ -256,10 +256,6 @@
 }
 
 @media (max-width: 40rem) {
-  .aliste__gruppe-karte {
-    list-style: none;
-  }
-
   .aliste__tabelle {
     display: none;
   }
