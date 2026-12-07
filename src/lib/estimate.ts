@@ -1,5 +1,6 @@
-import type { CustomRequestLine } from '../types'
-import { einfuhrsteuerChf, frachtChf, herstellungChf } from './kosten'
+import type { CustomRequestLine, Kostensaetze } from '../types'
+import { frachtChf, herstellungChf } from './kosten'
+import { dritteProNetzChf, saetze, steuerChf } from './kostensaetze'
 
 /**
  * Richtpreis für Sondermasse.
@@ -156,13 +157,26 @@ function roundUpTo(value: number, step: number): number {
 }
 
 /**
- * Was ein Netz dieser Masse uns kostet, bis es vor Ort liegt: Ware, Fracht
- * und Einfuhrsteuer. Ohne Montage - die steht im Angebot als eigener Posten.
+ * Was ein Netz dieser Masse uns kostet, bis es vor Ort liegt: Ware, Versand,
+ * Einfuhrsteuer und, wo es sie gibt, die Beteiligung einer Hilfe vor Ort.
+ * Ohne Montage - die steht im Angebot als eigener Posten.
+ *
+ * ALLES AUS DEN EINSTELLUNGEN DES ADMINS (src/lib/kostensaetze.ts), mit der
+ * aktuellen Fassung. Aendert jemand dort einen Satz, aendert sich damit der
+ * Richtpreis fuer neue Anfragen - so ist es gewollt. Gespeicherte
+ * Verkaufspreise bestehender Auftraege beruehrt das nicht.
  */
-export function selbstkostenChf(breiteCm: number, hoeheCm: number, netzart?: string): number {
-  const ware = herstellungChf(breiteCm, hoeheCm, netzart)
+export function selbstkostenChf(breiteCm: number, hoeheCm: number, netzart?: string, rahmendicke?: string): number {
+  return selbstkostenMit(saetze(), breiteCm, hoeheCm, netzart, rahmendicke)
+}
+
+/** Dasselbe mit einer bestimmten Fassung - fuer die Vorschau in den Einstellungen, bevor gespeichert ist. */
+export function selbstkostenMit(
+  f: Kostensaetze, breiteCm: number, hoeheCm: number, netzart?: string, rahmendicke?: string,
+): number {
+  const ware = herstellungChf(breiteCm, hoeheCm, netzart, rahmendicke, f)
   if (ware <= 0) return 0
-  return runde2(ware + frachtChf(1) + einfuhrsteuerChf(ware))
+  return runde2(ware + frachtChf(1, f) + steuerChf(ware, 1, f) + dritteProNetzChf(f))
 }
 
 /**
@@ -171,8 +185,12 @@ export function selbstkostenChf(breiteCm: number, hoeheCm: number, netzart?: str
  * Aufgerundet und nie ab: Die Offerte soll nicht teurer ausfallen als der
  * Richtpreis, den die Kundschaft auf der Seite gesehen hat.
  */
-export function estimateNetChf(breiteCm: number, hoeheCm: number, netzart?: string): number {
-  const kosten = selbstkostenChf(breiteCm, hoeheCm, netzart)
+export function estimateNetChf(breiteCm: number, hoeheCm: number, netzart?: string, rahmendicke?: string): number {
+  return richtpreisAusKosten(selbstkostenChf(breiteCm, hoeheCm, netzart, rahmendicke))
+}
+
+/** Die Preisformel allein: aus den Selbstkosten eines Netzes der Richtpreis. */
+export function richtpreisAusKosten(kosten: number): number {
   if (kosten <= 0) return 0
   const gerechnet = SOCKEL_CHF + runde2(WARENFAKTOR * kosten)
   return roundUpTo(Math.max(gerechnet, MINDESTPREIS_CHF), ROUND_TO_CHF)
@@ -197,9 +215,9 @@ export function aufschlagChf(kostenChf: number): number {
  * Nur zum Hinsehen - gerechnet wird mit den Betraegen. Sie faellt mit der
  * Groesse, sobald der Deckel greift, und das soll man sehen koennen.
  */
-export function margeProzent(breiteCm: number, hoeheCm: number, netzart?: string): number | null {
-  const kosten = selbstkostenChf(breiteCm, hoeheCm, netzart)
-  const preis = estimateNetChf(breiteCm, hoeheCm, netzart)
+export function margeProzent(breiteCm: number, hoeheCm: number, netzart?: string, rahmendicke?: string): number | null {
+  const kosten = selbstkostenChf(breiteCm, hoeheCm, netzart, rahmendicke)
+  const preis = estimateNetChf(breiteCm, hoeheCm, netzart, rahmendicke)
   if (!(preis > 0)) return null
   return Math.round((100 * (preis - kosten)) / preis)
 }

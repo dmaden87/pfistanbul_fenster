@@ -2,7 +2,9 @@ import type {
   Abrechnung, AbrechnungAuftrag, AbrechnungPosten,
   Auslage, Beteiligter, Bestellung, KostenArt, KostenPosten,
 } from '../types'
-import { einfuhrsteuerChf, frachtChf, herstellungFuer } from './kosten'
+import { frachtChf, herstellungFuer } from './kosten'
+import { dritteProNetzChf, saetze, steuerChf } from './kostensaetze'
+import { abgeschlossen, bezahltAm } from './phasen'
 import { montageBetrag } from '../components/admin/hilfen'
 import { standardTraeger, verteilung as schluessel } from '../data/kostenConfig'
 
@@ -174,6 +176,8 @@ export interface EffektiverPosten {
  */
 export function kostenPosten(b: Bestellung): EffektiverPosten[] {
   const raus: EffektiverPosten[] = []
+  const f = fassungFuer(b)
+  const netzZahl = b.positionen.reduce((n, p) => n + p.menge, 0)
   const vorhanden = (art: KostenArt) => (b.kosten ?? []).filter((k) => k.art === art)
 
   const uebernehmen = (k: KostenPosten) => raus.push({
@@ -197,7 +201,7 @@ export function kostenPosten(b: Bestellung): EffektiverPosten[] {
     const alleAusRunde = b.positionen.length > 0 && b.positionen.every((p) => typeof p.einkaufChf === 'number')
     herstellungChf = alleAusRunde
       ? runde2(b.positionen.reduce((s, p) => s + (p.einkaufChf ?? 0) * p.menge, 0))
-      : herstellungFuer(b.positionen)
+      : herstellungFuer(b.positionen, f)
     if (herstellungChf > 0) {
       raus.push({ id: `${b.id}-herstellung`, art: 'herstellung', betragChf: herstellungChf,
         traeger: standardTraeger.herstellung, bezahlt: false, erfasst: false,
@@ -237,7 +241,7 @@ export function kostenPosten(b: Bestellung): EffektiverPosten[] {
     }
     if (mwst.length > 0) mwst.forEach(uebernehmen)
     else {
-      const betrag = b.zollChf ?? einfuhrsteuerChf(herstellungChf)
+      const betrag = b.zollChf ?? steuerChf(herstellungChf, netzZahl, f)
       if (betrag > 0) {
         raus.push({ id: `${b.id}-mwst`, art: 'mwst', betragChf: betrag,
           traeger: standardTraeger.mwst, bezahlt: false, erfasst: false,
@@ -245,8 +249,7 @@ export function kostenPosten(b: Bestellung): EffektiverPosten[] {
       }
     }
   } else {
-    const netzZahl = b.positionen.reduce((n, p) => n + p.menge, 0)
-    const betrag = runde2(frachtChf(netzZahl) + einfuhrsteuerChf(herstellungChf))
+    const betrag = runde2(frachtChf(netzZahl, f) + steuerChf(herstellungChf, netzZahl, f))
     if (betrag > 0) {
       raus.push({ id: `${b.id}-kargo`, art: 'kargo', betragChf: betrag,
         traeger: standardTraeger.lieferung, bezahlt: false, erfasst: false, geschaetzt: true })
@@ -290,7 +293,35 @@ export function kostenPosten(b: Bestellung): EffektiverPosten[] {
   }
 
   vorhanden('weiteres').forEach(uebernehmen)
+
+  /*
+   * DIE BETEILIGUNG EINER HILFE VOR ORT, ein Fixbetrag je Netz aus den
+   * Einstellungen. Steht dort null - der Normalfall -, gibt es den Posten
+   * nicht. Ein von Hand erfasster "weiterer" Posten ersetzt ihn nicht: Was
+   * dort steht, kann alles Moegliche sein, und geraten wird nicht.
+   */
+  const dritte = runde2(netzZahl * dritteProNetzChf(f))
+  if (dritte > 0) {
+    raus.push({ id: `${b.id}-dritte`, art: 'weiteres', bezeichnung: 'Beteiligung Dritte', betragChf: dritte,
+      traeger: standardTraeger.lieferung, bezahlt: false, erfasst: false, geschaetzt: true })
+  }
   return raus
+}
+
+/**
+ * Mit welchen Kostensaetzen ein Auftrag geschaetzt wird.
+ *
+ * Deniz' Regel vom Dezember 2026: Neue Saetze gelten fuer alles, was noch
+ * nicht abgewickelt ist. Ein Auftrag, der ausgeliefert UND bezahlt ist,
+ * rechnet mit der Fassung, die an dem Tag galt, an dem das zweite davon
+ * geschah - so bleiben abgeschlossene Zahlen stehen, wenn sich die Saetze
+ * aendern. Verkaufspreise beruehrt das nie; die stehen am Auftrag.
+ */
+export function fassungFuer(b: Bestellung) {
+  if (!abgeschlossen(b)) return saetze()
+  const bezahlt = bezahltAm(b) ?? ''
+  const geliefert = b.ausgeliefertAm ?? ''
+  return saetze(bezahlt > geliefert ? bezahlt : geliefert)
 }
 
 export function zahlenFuer(b: Bestellung): BestellZahlen {
@@ -322,7 +353,8 @@ export function zahlenFuer(b: Bestellung): BestellZahlen {
    */
   const montageKostenChf = summeVon('montage')
   const kargoChf = summeVon('kargo')
-  const kargoSteuer = kargoChf > 0 ? Math.min(kargoChf, einfuhrsteuerChf(herstellungChf)) : 0
+  const netzZahl = b.positionen.reduce((n, p) => n + p.menge, 0)
+  const kargoSteuer = kargoChf > 0 ? Math.min(kargoChf, steuerChf(herstellungChf, netzZahl, fassungFuer(b))) : 0
   const lieferungChf = runde2(summeVon('lieferung') + kargoChf - kargoSteuer)
   const mwstChf = runde2(summeVon('mwst') + kargoSteuer)
   const weitereChf = summeVon('weiteres')
@@ -353,7 +385,7 @@ export function zahlenFuer(b: Bestellung): BestellZahlen {
     geschaetzt,
     margeChf,
     margeProzent: erloesChf > 0 ? Math.round((margeChf / erloesChf) * 1000) / 10 : null,
-    netzZahl: b.positionen.reduce((s, p) => s + p.menge, 0),
+    netzZahl,
   }
 }
 

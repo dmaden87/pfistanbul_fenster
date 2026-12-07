@@ -741,6 +741,48 @@ export interface BestellAenderung {
   quelle?: BestellQuelle
 }
 
+/* --- Einstellungen ---------------------------------------------------------- */
+
+/**
+ * Die Kombinationen, fuer die ein eigener m²-Satz gilt: Rahmendicke mal
+ * Gewebe. Der Schluessel ist "<rahmendicke>|<netzart>".
+ */
+export type SatzSchluessel = '1.8|normal' | '1.8|engmaschig' | '2.8|normal' | '2.8|engmaschig'
+
+/**
+ * Die Erfahrungswerte, aus denen die Kosten eines Netzes geschaetzt werden.
+ *
+ * IM ADMIN ERFASST, NICHT IM CODE. Neue Preise vom Lieferanten oder vom
+ * Kurier sollen ohne Release gelten. Jede Speicherung ist eine neue
+ * FASSUNG mit eigenem Datum und ersetzt die alte nicht: Ein Auftrag, der
+ * schon abgewickelt ist, rechnet mit der Fassung, die damals galt - so
+ * bleiben abgeschlossene Zahlen, wie sie waren.
+ *
+ * Beträge in Euro, weil der Lieferant in Euro stellt; die Steuer in
+ * Franken, weil sie der Schweizer Zoll erhebt.
+ */
+export interface Kostensaetze {
+  /** Ab wann diese Fassung gilt, ISO. */
+  gueltigAb: string
+  /** Einkauf je m² in EUR, je Kombination aus Rahmen und Gewebe. */
+  proM2Eur: Record<SatzSchluessel, number>
+  /** 1 EUR = so viele CHF. */
+  eurChf: number
+  /** Versand je Netz in EUR. */
+  versandProNetzEur: number
+  /** Einfuhrsteuer je Netz in CHF, ein fester Betrag. */
+  steuerProNetzChf: number
+  /** Fixbetrag je Netz fuer eine Hilfe vor Ort (z. B. Lieferungen in der Tuerkei), in EUR. */
+  dritteProNetzEur: number
+  /**
+   * NUR IN DER EINGEBAUTEN FASSUNG "STAND 2026". Damals war die Steuer ein
+   * Anteil am Warenwert und die Fracht eine Pauschale in Franken. Damit
+   * rechnen die Auftraege von 2026 auf den Rappen wie vorher. Im Admin
+   * gespeicherte Fassungen tragen diese Felder nie.
+   */
+  alt?: { steuerAnteilWare: number; versandProNetzChf: number }
+}
+
 /** Was der Server über die Einrichtung des Adminbereichs verrät. */
 export interface AdminStatus {
   eingerichtet: boolean

@@ -27,6 +27,7 @@ import { absolut, kopfdatenFuer, unterseiten, type SeitenSchluessel } from '../d
 /** Wo der Adminbereich wohnt. Muss zu public/admin.webmanifest passen. */
 export const ADMIN_PFAD = '/admin'
 export const ZAHLEN_PFAD = '/admin/zahlen'
+export const EINSTELLUNGEN_PFAD = '/admin/einstellungen'
 /** Der Link, unter dem die Kundschaft ihre Offerte sieht: /offerte/<geheim>. */
 export const OFFERTE_PFAD = '/offerte/'
 

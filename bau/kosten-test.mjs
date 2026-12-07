@@ -58,10 +58,15 @@ pruefe('Das engmaschige Gewebe ist teurer als das normale',
  * in der Argumentliste - wer sie wieder einbaut, soll hier nachlesen,
  * warum sie draussen war.
  */
-pruefe('Ein Netz kostet dasselbe, welcher Rahmen auch immer',
-  herstellungEur(100, 150, 'normal') === herstellungEur(100, 150, 'normal'))
-pruefe('herstellungEur nimmt drei Argumente, nicht vier',
-  herstellungEur.length === 3, `nimmt ${herstellungEur.length}`)
+/*
+ * SEIT DEN EINSTELLUNGEN (Dezember 2026) DARF DER RAHMEN WIEDER ZAEHLEN:
+ * Der Admin pflegt vier Saetze, Rahmen mal Gewebe. In der eingebauten
+ * Fassung "Stand 2026" tragen beide Rahmen denselben Satz - das prueft
+ * diese Zeile; dass ein gespeicherter Unterschied auch wirkt, prueft
+ * bau/einstellungen-test.mjs.
+ */
+pruefe('Im Stand 2026 kostet ein Netz dasselbe, welcher Rahmen auch immer',
+  herstellungEur(100, 150, 'normal', '1.8') === herstellungEur(100, 150, 'normal', '2.8'))
 
 /*
  * DER RUECKFALL IST KEIN SCHOENHEITSFEHLER. Alteintraege tragen keine

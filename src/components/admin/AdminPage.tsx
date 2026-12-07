@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { kostensaetzeLaden } from '../../lib/einstellungen'
 import type { AdminStatus, Bestellung, BestellAenderung } from '../../types'
 import { ABSCHNITTE, erweiterbarePakete, nachAbschnitt, nachPaket, type Abschnitt } from '../../lib/phasen'
 import type { AdminTexte } from './sprache'
@@ -19,6 +20,7 @@ import { Offerte } from './Offerte'
 import { Quittung } from './Quittung'
 import { NeueBestellung } from './NeueBestellung'
 import { SprachRahmen } from './SprachRahmen'
+import { AdminBereiche, type AdminBereich } from './AdminBereiche'
 import { SprachSchalter } from './SprachSchalter'
 import { fuelle, useSprache } from './sprache'
 import './AdminPage.css'
@@ -26,10 +28,11 @@ import './AdminPage.css'
 interface AdminPageProps {
   onBack: () => void
   /**
-   * Weiter in den Bereich "Zahlen". Der Adminbereich ist das Verkaufs-CRM
-   * und nennt nur Erloese; Einkauf, Marge und offene Posten stehen nebenan.
+   * In einen der anderen Bereiche: Finanzen oder Einstellungen. Hier steht
+   * das Verkaufs-CRM und nennt nur Erloese; Einkauf, Marge und offene Posten
+   * stehen unter Finanzen.
    */
-  onOpenZahlen: () => void
+  onWechsel: (bereich: AdminBereich) => void
 }
 
 /**
@@ -108,7 +111,7 @@ export function AdminPage(props: AdminPageProps) {
   )
 }
 
-function AdminMaske({ onBack, onOpenZahlen }: AdminPageProps) {
+function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
   const [status, setStatus] = useState<AdminStatus | null>(null)
   const [bestellungen, setBestellungen] = useState<Bestellung[]>([])
   const [passwort, setPasswort] = useState('')
@@ -133,7 +136,9 @@ function AdminMaske({ onBack, onOpenZahlen }: AdminPageProps) {
   const laden = useCallback(async () => {
     setFehler(null)
     try {
-      setBestellungen(await ladeBestellungen())
+      /* Die Kostensaetze angemeldet nachladen – siehe ZahlenPage. */
+      const [liste] = await Promise.all([ladeBestellungen(), kostensaetzeLaden(true)])
+      setBestellungen(liste)
     } catch (f) {
       setFehler(f instanceof Error ? f.message : 'Die Liste konnte nicht geladen werden.')
     }
@@ -418,6 +423,7 @@ function AdminMaske({ onBack, onOpenZahlen }: AdminPageProps) {
   return (
     <section className="section admin">
       <div className="shell">
+        <AdminBereiche aktiv="auftraege" onWechsel={onWechsel} />
         <div className="admin__kopf">
           <div>
             <h1>{t.bestellungen}</h1>
@@ -433,9 +439,6 @@ function AdminMaske({ onBack, onOpenZahlen }: AdminPageProps) {
               den Bereich "Zahlen" nebenan.
             */}
             <SprachSchalter />
-            <button type="button" className="btn btn--ghost" onClick={onOpenZahlen}>
-              {t.zahlen}
-            </button>
             <button type="button" className="btn" onClick={() => setErfassen((e) => !e)}>
               {erfassen ? t.erfassenSchliessen : t.bestellungErfassen}
             </button>

@@ -1,5 +1,6 @@
 import { kostenConfig } from '../data/kostenConfig'
-import type { BestellPosition } from '../types'
+import type { BestellPosition, Kostensaetze } from '../types'
+import { inChf, saetze, satzSchluessel, versandProNetzChf } from './kostensaetze'
 
 /**
  * Was uns ein Netz kostet – die Gegenseite zu src/lib/estimate.ts.
@@ -39,42 +40,39 @@ export function umfangM(breiteCm: number, hoeheCm: number): number {
 }
 
 /**
- * Der m2-Satz fuer ein Gewebe, in Euro.
+ * Der m2-Satz fuer Rahmen und Gewebe, in Euro - aus den Einstellungen.
  *
- * ER HING FRUEHER AN DER RAHMENDICKE. Seit November 2026 kosten beide
- * Rahmen gleich viel und das Gewebe macht den Unterschied - die
- * Begruendung steht in src/data/kostenConfig.ts.
+ * SEIT DEZEMBER 2026 WIEDER JE RAHMEN UND GEWEBE. Bis dahin kosteten beide
+ * Rahmen gleich viel; die Einstellungen kennen vier Kombinationen, damit ein
+ * neuer Lieferant anders rechnen darf, ohne dass es dafuer ein Release
+ * braucht. Die Fassung "Stand 2026" traegt fuer beide Rahmen denselben Satz.
  *
  * ALTEINTRAEGE TRAGEN KEINE NETZART. Sie mit dem Normalsatz zu rechnen ist
  * richtig: Es gab nur ein Gewebe, und das war das gewoehnliche. Ein Fehler
  * waere es, daraus null zu machen - dann stuende ein Auftrag ohne
  * Warenkosten in der Marge.
  */
-export function satzEur(netzart?: string): number {
-  if (netzart && netzart in kostenConfig.proM2Eur) return kostenConfig.proM2Eur[netzart]
-  return kostenConfig.proM2StandardEur
+export function satzEur(netzart?: string, rahmendicke?: string, f: Kostensaetze = saetze()): number {
+  return f.proM2Eur[satzSchluessel(rahmendicke, netzart)]
 }
 
 /**
- * Was Bora fuer ein Netz dieser Groesse verlangt, in Euro.
- *
- * Flaeche mal Satz, und der Satz haengt am Gewebe - in
- * src/data/kostenConfig.ts steht, warum hier weder der Umfang noch die
- * Rahmendicke mehr eingeht.
- *
- * DIE RAHMENDICKE IST AUS DER LISTE GEFALLEN, und das mit Absicht: Ein
- * Argument, das nichts mehr bewegt, sieht aus, als bewegte es etwas. Sie
- * steht weiter am Netz und auf dem Bestellblatt - sie geht nur nicht mehr
- * in den Preis ein.
+ * Was der Lieferant fuer ein Netz dieser Groesse verlangt, in Euro:
+ * Flaeche mal Satz. Der Umfang geht nicht ein - die Geschichte dazu steht
+ * in src/data/kostenConfig.ts.
  */
-export function herstellungEur(breiteCm: number, hoeheCm: number, netzart?: string): number {
+export function herstellungEur(
+  breiteCm: number, hoeheCm: number, netzart?: string, rahmendicke?: string, f: Kostensaetze = saetze(),
+): number {
   if (!(breiteCm > 0) || !(hoeheCm > 0)) return 0
-  return runde2(flaecheM2(breiteCm, hoeheCm) * satzEur(netzart))
+  return runde2(flaecheM2(breiteCm, hoeheCm) * satzEur(netzart, rahmendicke, f))
 }
 
 /** Dasselbe in Franken, zum hinterlegten Kurs. */
-export function herstellungChf(breiteCm: number, hoeheCm: number, netzart?: string): number {
-  return runde2(herstellungEur(breiteCm, hoeheCm, netzart) * kostenConfig.eurChf)
+export function herstellungChf(
+  breiteCm: number, hoeheCm: number, netzart?: string, rahmendicke?: string, f: Kostensaetze = saetze(),
+): number {
+  return inChf(herstellungEur(breiteCm, hoeheCm, netzart, rahmendicke, f), f)
 }
 
 /**
@@ -88,11 +86,11 @@ export function herstellungChf(breiteCm: number, hoeheCm: number, netzart?: stri
  * gefehlt: Eine erfundene Zahl sieht aus wie eine gemessene. Die Luecke
  * faellt in der Auswertung auf, die Erfindung nicht.
  */
-export function herstellungFuer(positionen: BestellPosition[]): number {
+export function herstellungFuer(positionen: BestellPosition[], f: Kostensaetze = saetze()): number {
   let summe = 0
   for (const p of positionen) {
     if (p.breiteCm === undefined || p.hoeheCm === undefined) continue
-    summe += herstellungChf(p.breiteCm, p.hoeheCm, p.netzart) * p.menge
+    summe += herstellungChf(p.breiteCm, p.hoeheCm, p.netzart, p.rahmendicke, f) * p.menge
   }
   return runde2(summe)
 }
@@ -103,6 +101,12 @@ export function herstellungFuer(positionen: BestellPosition[]): number {
  * Nur auf die Ware, nicht auf die Fracht und nicht auf unsere Montage. Wir
  * sind nicht mehrwertsteuerpflichtig, also gibt es keinen Vorsteuerabzug:
  * Die Steuer bleibt als Kosten stehen.
+ */
+/*
+ * DIE STEUER DER FASSUNG "STAND 2026". Heute rechnet steuerChf() in
+ * src/lib/kostensaetze.ts mit dem Betrag aus den Einstellungen; diese hier
+ * bleibt fuer Auftraege, die Fracht und Zoll noch einzeln erfasst haben,
+ * und fuer die Drucksachen in bau/.
  */
 export function einfuhrsteuerChf(warenwertChf: number): number {
   return runde2(warenwertChf * kostenConfig.einfuhrsteuer)
@@ -116,7 +120,7 @@ export function einfuhrsteuerChf(warenwertChf: number): number {
  * src/data/kostenConfig.ts ist der gemessene Schnitt einer echten Sendung
  * ueber verschiedene Groessen.
  */
-export function frachtChf(netzZahl: number): number {
+export function frachtChf(netzZahl: number, f: Kostensaetze = saetze()): number {
   if (!(netzZahl > 0)) return 0
-  return runde2(netzZahl * kostenConfig.frachtProNetzChf)
+  return runde2(netzZahl * versandProNetzChf(f))
 }
