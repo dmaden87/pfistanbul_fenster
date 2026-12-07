@@ -16,21 +16,86 @@
   min-height: 36px;
 }
 
-.aliste__gruppe td {
-  padding: 4px var(--space-2);
-  background: var(--surface-raised);
-  color: var(--text-subtle);
+.aliste__gruppe td,
+.aliste__gruppe-karte {
+  padding: 14px var(--space-2) 5px;
+  border-bottom: 2px solid var(--accent-soft);
+  background: none;
+  color: var(--accent-ink);
   font-size: var(--step--2);
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
+}
+
+.aliste__gruppe:first-child td {
+  padding-top: 8px;
+}
+
+/* Der Punkt vor dem Titel: die Phase als Farbe, ohne einen Balken daraus zu machen. */
+.aliste__gruppe td::before,
+.aliste__gruppe-karte::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
 }
 
 .aliste__gruppe em,
 .aliste__gruppe-karte em {
-  margin-left: 0.5em;
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-style: normal;
-  opacity: 0.75;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+/* Leere Phasen bleiben sichtbar, treten aber zurueck. */
+.aliste__gruppe--leer td,
+.aliste__gruppe-karte.aliste__gruppe--leer {
+  padding-top: 8px;
+  border-bottom-color: var(--border);
+  color: var(--text-subtle);
+  font-weight: 600;
+}
+
+.aliste__gruppe--leer td::before,
+.aliste__gruppe-karte.aliste__gruppe--leer::before {
+  background: var(--border-strong);
+}
+
+.aliste__gruppe--leer em {
+  background: var(--surface-raised);
+  color: var(--text-subtle);
+}
+
+.aliste__zeile td {
+  transition: background-color 0.12s;
+}
+
+.aliste__zeile:hover td {
+  background: var(--surface-raised);
+}
+
+.aliste__zeile .fmenue__knopf {
+  border-color: transparent;
+  background: transparent;
+}
+
+.aliste__zeile:hover .fmenue__knopf,
+.aliste__zeile .fmenue__knopf[aria-expanded='true'] {
+  border-color: var(--border);
+  background: var(--surface);
 }
 
 .aliste__name {
@@ -39,6 +104,7 @@
   background: none;
   color: var(--text);
   font: inherit;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -53,23 +119,13 @@
 }
 
 .aliste__seit {
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .aliste__schritt--spaet {
   color: var(--danger-ink);
-}
-
-.aliste__gruppe-karte {
-  margin-top: var(--space-2);
-  padding: 3px var(--space-2);
-  border-radius: var(--radius-xs);
-  background: var(--surface-raised);
-  color: var(--text-subtle);
-  font-size: var(--step--2);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .aliste__fuss {
@@ -200,6 +256,10 @@
 }
 
 @media (max-width: 40rem) {
+  .aliste__gruppe-karte {
+    list-style: none;
+  }
+
   .aliste__tabelle {
     display: none;
   }

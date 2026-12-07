@@ -238,14 +238,14 @@ export function AuftraegeListe({ bestellungen, onAktion, onErfassen }: Props) {
               return (
                 <tbody key={a}>
                   {a !== 'archiv' && (
-                    <tr className="aliste__gruppe">
+                    <tr className={liste.length ? 'aliste__gruppe' : 'aliste__gruppe aliste__gruppe--leer'}>
                       <td colSpan={6}>{phasenTitel(a, t)}<em>{liste.length}</em></td>
                     </tr>
                   )}
                   {liste.map((b) => {
                     const z = angaben(b, a)
                     return (
-                      <tr key={b.id}>
+                      <tr key={b.id} className="aliste__zeile">
                         <td>
                           <button type="button" className="aliste__name" onClick={() => onAktion(b, { art: 'netze' })}>
                             {b.kunde.name}
@@ -271,7 +271,9 @@ export function AuftraegeListe({ bestellungen, onAktion, onErfassen }: Props) {
               if (liste.length === 0 && (suche || a === 'archiv')) return null
               return [
                 a !== 'archiv' && (
-                  <li key={`g-${a}`} className="aliste__gruppe-karte">{phasenTitel(a, t)} · {liste.length}</li>
+                  <li key={`g-${a}`} className={liste.length ? 'aliste__gruppe-karte' : 'aliste__gruppe-karte aliste__gruppe--leer'}>
+                    {phasenTitel(a, t)}<em>{liste.length}</em>
+                  </li>
                 ),
                 ...liste.map((b) => {
                   const z = angaben(b, a)
