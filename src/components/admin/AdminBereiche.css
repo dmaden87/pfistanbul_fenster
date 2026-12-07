@@ -17,6 +17,40 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--accent-ink);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.admin-kopfleiste__marke:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.admin-kopfleiste__rechts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-kopfleiste__aktualisieren {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.admin-kopfleiste__aktualisieren:hover {
+  background: var(--accent-soft);
+}
+
+.admin-kopfleiste__aktualisieren:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .admin-kopfleiste__name {
