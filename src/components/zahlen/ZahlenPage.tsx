@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { kostensaetzeLaden } from '../../lib/einstellungen'
 import type {
   Abrechnung, AdminStatus, Auslage, Bestellung, KostenArt, KostenPosten,
 } from '../../types'
@@ -21,6 +22,7 @@ import { AbrechnungBlatt } from './AbrechnungBlatt'
 import { KostenEditor } from './KostenEditor'
 import { AuslagenListe } from './AuslagenListe'
 import { SprachRahmen } from '../admin/SprachRahmen'
+import { AdminBereiche, type AdminBereich } from '../admin/AdminBereiche'
 import { SprachSchalter } from '../admin/SprachSchalter'
 import { fuelle, useSprache } from '../admin/sprache'
 import './ZahlenPage.css'
@@ -40,7 +42,9 @@ import './ZahlenPage.css'
 
 
 interface Props {
+  /** Zur Webseite. */
   onBack: () => void
+  onWechsel: (bereich: AdminBereich) => void
 }
 
 /**
@@ -56,7 +60,7 @@ export function ZahlenPage(props: Props) {
   )
 }
 
-function ZahlenMaske({ onBack }: Props) {
+function ZahlenMaske({ onBack, onWechsel }: Props) {
   const { t } = useSprache()
   const PERIODEN: { wert: Periode; titel: string }[] = [
     { wert: 'ytd', titel: t.zJahrBisHeute },
@@ -102,7 +106,14 @@ function ZahlenMaske({ onBack }: Props) {
       const s = await adminStatus()
       setStatus(s)
       if (s.angemeldet) {
-        const [b, a, ab] = await Promise.all([ladeBestellungen(), ladeAuslagen(), ladeAbrechnungen()])
+        /*
+         * Die Kostensaetze NEU und angemeldet laden: Ohne Anmeldung liefert
+         * der Server nur die aktuelle Fassung, und abgewickelte Auftraege
+         * rechnen mit der, die damals galt.
+         */
+        const [b, a, ab] = await Promise.all([
+          ladeBestellungen(), ladeAuslagen(), ladeAbrechnungen(), kostensaetzeLaden(true),
+        ])
         setBestellungen(b)
         setAuslagen(a)
         setAbrechnungen(ab)
@@ -326,6 +337,7 @@ function ZahlenMaske({ onBack }: Props) {
   return (
     <section className="section zahlen">
       <div className="shell">
+        <AdminBereiche aktiv="finanzen" onWechsel={onWechsel} />
         <div className="zahlen__kopf">
           <h1>{t.zahlenTitel}</h1>
           <div className="zahlen__kopfknoepfe">
@@ -333,7 +345,7 @@ function ZahlenMaske({ onBack }: Props) {
             <button type="button" className="btn btn--quiet btn--sm" onClick={() => void laden()}>
               {t.aktualisieren}
             </button>
-            <button type="button" className="btn btn--quiet btn--sm" onClick={onBack}>{t.zurueck}</button>
+            <button type="button" className="btn btn--quiet btn--sm" onClick={onBack}>{t.zurueckZurSeite}</button>
           </div>
         </div>
 

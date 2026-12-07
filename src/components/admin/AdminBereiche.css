@@ -1,0 +1,36 @@
+/* Die Leiste der drei Bereiche des Admins. Farben aus src/styles/tokens.css. */
+
+.admin-bereiche {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.admin-bereiche__knopf {
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-bereiche__knopf:hover {
+  border-color: var(--accent);
+}
+
+.admin-bereiche__knopf--aktiv {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  cursor: default;
+}
+
+.admin-bereiche__knopf:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

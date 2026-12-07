@@ -1,5 +1,6 @@
 import type { Beteiligter, Bestellung, KostenArt, KostenPosten } from '../types'
-import { einfuhrsteuerChf, herstellungFuer } from './kosten'
+import { herstellungFuer } from './kosten'
+import { steuerChf } from './kostensaetze'
 import { betragOderNull } from './format'
 
 /*
@@ -34,6 +35,7 @@ export function neueKostenId(): string {
  */
 export function kostenStart(b: Bestellung): KostenZeile[] {
   const geschaetzteHerstellung = herstellungFuer(b.positionen)
+  const netzZahl = b.positionen.reduce((n, p) => n + p.menge, 0)
   const vorhanden = b.kosten ?? []
   const mitText = (k: KostenPosten): KostenZeile => ({ ...k, betragText: String(k.betragChf) })
   const zeilen: KostenZeile[] = []
@@ -43,7 +45,7 @@ export function kostenStart(b: Bestellung): KostenZeile[] {
       zeilen.push(...treffer.map(mitText))
       continue
     }
-    const betrag = art === 'herstellung' ? geschaetzteHerstellung : art === 'mwst' ? einfuhrsteuerChf(geschaetzteHerstellung) : 0
+    const betrag = art === 'herstellung' ? geschaetzteHerstellung : art === 'mwst' ? steuerChf(geschaetzteHerstellung, netzZahl) : 0
     zeilen.push({ id: neueKostenId(), art, betragChf: betrag, betragText: betrag > 0 ? String(betrag) : '', traeger: 'bora', erfasstAm: '', neu: true })
   }
   // Wie bisher im Web-Admin: nur die festen Posten und die weiteren.

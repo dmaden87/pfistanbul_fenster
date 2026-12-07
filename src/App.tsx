@@ -20,12 +20,15 @@ import { ClosingCta } from './components/sections/ClosingCta'
 import { LegalPage } from './components/sections/LegalPage'
 import { AdminPage } from './components/admin/AdminPage'
 import { ZahlenPage } from './components/zahlen/ZahlenPage'
+import { EinstellungenPage } from './components/einstellungen/EinstellungenPage'
+import type { AdminBereich } from './components/admin/AdminBereiche'
 import { Siedlungen } from './components/sections/Siedlungen'
 import { Analytics } from '@vercel/analytics/react'
-import { ADMIN_PFAD, ZAHLEN_PFAD, istAdminPfad, offerteGeheimAusPfad, pfadFuerSeite, seiteAusPfad, setzeKopfdaten } from './lib/adresse'
+import { ADMIN_PFAD, EINSTELLUNGEN_PFAD, ZAHLEN_PFAD, istAdminPfad, offerteGeheimAusPfad, pfadFuerSeite, seiteAusPfad, setzeKopfdaten } from './lib/adresse'
 import { OffertePage } from './components/offerte/OffertePage'
 import type { LegalKey } from './data/site'
 import { useCart } from './hooks/useCart'
+import { kostensaetzeLaden, useKostensaetze } from './lib/einstellungen'
 import './App.css'
 
 type View =
@@ -34,6 +37,7 @@ type View =
   | { name: 'checkout' }
   | { name: 'admin' }
   | { name: 'zahlen' }
+  | { name: 'einstellungen' }
   | { name: 'offerte'; geheim: string }
   | { name: 'legal'; page: LegalKey }
   | { name: 'zahlung'; status: 'ok' | 'abbruch'; reference: string }
@@ -49,7 +53,11 @@ type View =
  */
 function ansichtAusAdresse(): View {
   const pfad = window.location.pathname
-  if (istAdminPfad(pfad)) return pfad.startsWith(ZAHLEN_PFAD) ? { name: 'zahlen' } : { name: 'admin' }
+  if (istAdminPfad(pfad)) {
+    if (pfad.startsWith(ZAHLEN_PFAD)) return { name: 'zahlen' }
+    if (pfad.startsWith(EINSTELLUNGEN_PFAD)) return { name: 'einstellungen' }
+    return { name: 'admin' }
+  }
   const geheim = offerteGeheimAusPfad(pfad)
   if (geheim) return { name: 'offerte', geheim }
   const seite = seiteAusPfad(window.location.pathname)
@@ -63,6 +71,7 @@ function adresseFuer(ansicht: View): string {
   if (ansicht.name === 'siedlungen') return pfadFuerSeite('siedlungen')
   if (ansicht.name === 'admin') return ADMIN_PFAD
   if (ansicht.name === 'zahlen') return ZAHLEN_PFAD
+  if (ansicht.name === 'einstellungen') return EINSTELLUNGEN_PFAD
   if (ansicht.name === 'offerte') return `/offerte/${ansicht.geheim}`
   return '/'
 }
@@ -79,6 +88,12 @@ function readPaymentReturn(): View | null {
 
 export default function App() {
   const cart = useCart()
+  /*
+   * Die Kostensaetze aus dem Admin. Der Preisrechner zeigt zuerst den
+   * eingebauten Stand und rechnet neu, sobald sie da sind.
+   */
+  useKostensaetze()
+  useEffect(() => { void kostensaetzeLaden() }, [])
   const [cartOpen, setCartOpen] = useState(false)
   const [view, setView] = useState<View>(() => readPaymentReturn() ?? ansichtAusAdresse())
   const [pendingAnchor, setPendingAnchor] = useState<string | null>(null)
@@ -163,11 +178,15 @@ export default function App() {
    */
   if (view.name === 'offerte') return <OffertePage geheim={view.geheim} />
 
-  if (view.name === 'admin' || view.name === 'zahlen') {
+  if (view.name === 'admin' || view.name === 'zahlen' || view.name === 'einstellungen') {
+    /* Die drei Bereiche des Admins: Aufträge, Finanzen, Einstellungen. */
+    const wechsel = (b: AdminBereich) =>
+      gehe({ name: b === 'auftraege' ? 'admin' : b === 'finanzen' ? 'zahlen' : 'einstellungen' })
     return (
       <main id="main">
-        {view.name === 'admin' && <AdminPage onBack={goToShop} onOpenZahlen={() => gehe({ name: 'zahlen' })} />}
-        {view.name === 'zahlen' && <ZahlenPage onBack={() => gehe({ name: 'admin' })} />}
+        {view.name === 'admin' && <AdminPage onBack={goToShop} onWechsel={wechsel} />}
+        {view.name === 'zahlen' && <ZahlenPage onBack={goToShop} onWechsel={wechsel} />}
+        {view.name === 'einstellungen' && <EinstellungenPage onWechsel={wechsel} />}
       </main>
     )
   }

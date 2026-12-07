@@ -1,0 +1,114 @@
+/* Die Seite "Einstellungen" im Admin. Farben und Masse aus src/styles/tokens.css. */
+
+.einst__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--measure-text);
+  margin-top: var(--space-5);
+}
+
+.einst__einleitung {
+  color: var(--text-muted);
+}
+
+.einst__hinweis {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--highlight-soft);
+  color: var(--highlight-ink);
+}
+
+.einst__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.einst__block legend {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+
+.einst__reihe {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+}
+
+/* Rahmen mal Gewebe: zwei Spalten, damit die Kombinationen als Raster lesbar bleiben. */
+.einst__reihe--zwei {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 34rem) {
+  .einst__reihe--zwei {
+    grid-template-columns: 1fr;
+  }
+}
+
+.einst__feld {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.einst__eingabe {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Tippflaeche mindestens 48 px, wie ueberall im Admin. */
+.einst__eingabe .input {
+  min-height: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.einst__einheit {
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+
+.einst__kurs {
+  max-width: 14rem;
+}
+
+.einst__beispiel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.einst__form .btn {
+  align-self: flex-start;
+  min-height: 48px;
+}
+
+.einst__verlauf {
+  margin-top: var(--space-7);
+  max-width: var(--measure-text);
+  color: var(--text-muted);
+  font-size: var(--step--1);
+}
+
+.einst__verlauf summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.einst__verlauf li + li {
+  margin-top: var(--space-2);
+}

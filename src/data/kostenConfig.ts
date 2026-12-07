@@ -1,4 +1,4 @@
-import type { Beteiligter } from '../types'
+import type { Beteiligter, Kostensaetze } from '../types'
 
 /**
  * Was uns ein Netz kostet, und wie der Gewinn aufgeteilt wird.
@@ -100,6 +100,47 @@ export const kostenConfig = {
    */
   frachtProNetzChf: 13,
 } as const
+
+/**
+ * DIE EINGEBAUTE FASSUNG "STAND 2026" der Kostensaetze.
+ *
+ * Seit Dezember 2026 werden die Kostensaetze im Admin unter "Einstellungen"
+ * gepflegt (src/lib/kostensaetze.ts). Diese Fassung gilt fuer alles, was vor
+ * der ersten dort gespeicherten Fassung liegt, und solange noch keine
+ * gespeichert ist. Sie rechnet mit genau den Zahlen oben - Steuer als
+ * Anteil am Warenwert, Fracht als Pauschale in Franken -, damit kein
+ * Auftrag von 2026 seine Kosten wechselt, nur weil es die Seite jetzt gibt.
+ */
+export const STAND_2026: Kostensaetze = {
+  gueltigAb: '2000-01-01T00:00:00.000Z',
+  proM2Eur: {
+    '1.8|normal': kostenConfig.proM2Eur.normal,
+    '1.8|engmaschig': kostenConfig.proM2Eur.engmaschig,
+    '2.8|normal': kostenConfig.proM2Eur.normal,
+    '2.8|engmaschig': kostenConfig.proM2Eur.engmaschig,
+  },
+  eurChf: kostenConfig.eurChf,
+  versandProNetzEur: Math.round((kostenConfig.frachtProNetzChf / kostenConfig.eurChf) * 100) / 100,
+  steuerProNetzChf: 0,
+  dritteProNetzEur: 0,
+  alt: { steuerAnteilWare: kostenConfig.einfuhrsteuer, versandProNetzChf: kostenConfig.frachtProNetzChf },
+}
+
+/**
+ * Was die Einstellungsseite vorschlaegt, solange dort nichts gespeichert ist.
+ *
+ * Die Saetze sind die von 2026. Der Versand entspricht den bisherigen 13
+ * Franken. Die Steuer von 3 Franken je Netz sind 8.1 Prozent auf ein
+ * durchschnittliches Netz samt Fracht - beim Zoll gehoert die Fracht zur
+ * Bemessungsgrundlage, was die alte Rechnung uebersah.
+ */
+export const VORSCHLAG_SAETZE: Omit<Kostensaetze, 'gueltigAb'> = {
+  proM2Eur: { ...STAND_2026.proM2Eur },
+  eurChf: kostenConfig.eurChf,
+  versandProNetzEur: 13.7,
+  steuerProNetzChf: 3,
+  dritteProNetzEur: 0,
+}
 
 export const beteiligte: Record<Beteiligter, string> = {
   bora: 'Bora',

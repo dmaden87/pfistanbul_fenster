@@ -50,6 +50,9 @@ export const TABELLE_AUSLAGEN = 'pf:auslagen'
 export const TABELLE_AUSLAGEN_DEMO = 'pf:demo:auslagen'
 export const TABELLE_ABRECHNUNGEN = 'pf:abrechnungen'
 export const TABELLE_ABRECHNUNGEN_DEMO = 'pf:demo:abrechnungen'
+/** Die Kostensaetze aus dem Admin, je Fassung ein Feld (Schluessel: gueltigAb). */
+export const TABELLE_EINSTELLUNGEN = 'pf:einstellungen'
+export const TABELLE_EINSTELLUNGEN_DEMO = 'pf:demo:einstellungen'
 
 /** True, sobald ein Speicher verbunden ist. Ohne ihn bleibt der Adminbereich leer, statt zu lügen. */
 export const speicherBereit = Boolean(url && token)

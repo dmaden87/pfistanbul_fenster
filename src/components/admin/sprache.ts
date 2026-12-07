@@ -30,6 +30,46 @@ const PAARE = {
   laedt: ['Wird geladen …', 'Yükleniyor …'],
   aktualisieren: ['Aktualisieren', 'Yenile'],
   zahlen: ['Zahlen', 'Rakamlar'],
+
+  /* --- Die drei Bereiche ------------------------------------------------- */
+  bereiche: ['Bereiche des Admins', 'Yönetim bölümleri'],
+  bereichAuftraege: ['Aufträge', 'Siparişler'],
+  bereichFinanzen: ['Finanzen', 'Finans'],
+  bereichEinstellungen: ['Einstellungen', 'Ayarlar'],
+
+  /* --- Einstellungen ----------------------------------------------------- */
+  einstTitel: ['Einstellungen', 'Ayarlar'],
+  einstEinleitung: [
+    'Die Erfahrungswerte, aus denen Kosten und Richtpreise gerechnet werden. Sie gelten ab dem Speichern für alle Aufträge, die noch nicht ausgeliefert und bezahlt sind, und für den Preisrechner der Webseite. Verkaufspreise bestehender Aufträge ändern sich dadurch nicht.',
+    'Maliyetlerin ve tavsiye fiyatların hesaplandığı deneyim değerleri. Kaydedildikleri andan itibaren henüz teslim edilip ödenmemiş tüm siparişler ve sitedeki fiyat hesaplayıcı için geçerlidir. Mevcut siparişlerin satış fiyatları değişmez.',
+  ],
+  einstKostenM2: ['Einkauf je m²', 'm² başına alış'],
+  einstRahmen: ['Rahmen', 'Kasa'],
+  einstGewebeNormal: ['Gewebe normal', 'Normal tül'],
+  einstGewebeEng: ['Gewebe engmaschig', 'Sık dokulu tül'],
+  einstKurs: ['Kurs: 1 EUR =', 'Kur: 1 EUR ='],
+  einstJeNetz: ['Je Netz', 'Sineklik başına'],
+  einstVersand: ['Versand', 'Kargo'],
+  einstSteuer: ['Einfuhrsteuer', 'Gümrük vergisi'],
+  einstDritte: ['Beteiligung Dritte', 'Üçüncü kişi payı'],
+  einstDritteHinweis: [
+    'Fixbetrag je Netz, zum Beispiel für eine Person, die in der Türkei die Lieferungen übernimmt. 0 heisst: niemand.',
+    'Sineklik başına sabit tutar, örneğin Türkiye’de teslimatları üstlenen bir kişi için. 0: kimse yok.',
+  ],
+  einstSpeichern: ['Speichern', 'Kaydet'],
+  einstGespeichert: ['Gespeichert. Die neuen Werte gelten ab jetzt.', 'Kaydedildi. Yeni değerler şimdiden geçerli.'],
+  einstNochNie: [
+    'Noch nichts gespeichert. Bis dahin rechnet alles mit dem Stand 2026; die Felder zeigen einen Vorschlag.',
+    'Henüz kaydedilmedi. O zamana kadar her şey 2026 durumuyla hesaplanır; alanlarda bir öneri var.',
+  ],
+  einstGiltSeit: ['Gilt seit', 'Geçerli'],
+  einstBeispiel: ['Beispiel: Netz 100 × 150 cm', 'Örnek: 100 × 150 cm sineklik'],
+  einstSelbstkosten: ['Kosten', 'Maliyet'],
+  einstRichtpreis: ['Richtpreis', 'Tavsiye fiyat'],
+  einstVerlauf: ['Frühere Fassungen', 'Önceki sürümler'],
+  einstStand2026: ['Stand 2026 (eingebaut)', '2026 durumu (yerleşik)'],
+  einstUngueltig: ['Bitte alle Felder mit einer Zahl füllen; die m²-Sätze und der Kurs dürfen nicht 0 sein.', 'Lütfen tüm alanlara sayı girin; m² fiyatları ve kur 0 olamaz.'],
+  einstAnmelden: ['Bitte zuerst unter «Aufträge» anmelden.', 'Lütfen önce «Siparişler» bölümünden giriş yapın.'],
   abmelden: ['Abmelden', 'Çıkış'],
   zurSeite: ['Zur Seite', 'Siteye'],
   zurueckZurListe: ['Zurück zur Liste', 'Listeye dön'],
@@ -409,7 +449,7 @@ const PAARE = {
    *
    * Betraege bleiben in Schweizer Schreibweise – siehe oben.
    */
-  zahlenTitel: ['Zahlen', 'Rakamlar'],
+  zahlenTitel: ['Finanzen', 'Finans'],
   zurueck: ['Zurück', 'Geri'],
   zahlenDemo: [
     'Testumgebung – Beispieldaten, keine Anmeldung nötig.',

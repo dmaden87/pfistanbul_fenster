@@ -181,7 +181,7 @@ export function zahlungsdifferenz(b: Bestellung): number | null {
 export function vorschlagFuer(p: BestellPosition): number | null {
   if (typeof p.richtpreisChf === 'number' && p.richtpreisChf > 0) return p.richtpreisChf
   if (!p.breiteCm || !p.hoeheCm) return null
-  return estimateNetChf(p.breiteCm, p.hoeheCm, p.netzart)
+  return estimateNetChf(p.breiteCm, p.hoeheCm, p.netzart, p.rahmendicke)
 }
 
 /**
@@ -194,9 +194,10 @@ export function gerechneterPreis(
   breiteCm: number | undefined,
   hoeheCm: number | undefined,
   netzart?: string,
+  rahmendicke?: string,
 ): number | null {
   if (!breiteCm || !hoeheCm) return null
-  return estimateNetChf(breiteCm, hoeheCm, netzart)
+  return estimateNetChf(breiteCm, hoeheCm, netzart, rahmendicke)
 }
 
 /**
