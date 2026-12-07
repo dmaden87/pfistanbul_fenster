@@ -235,6 +235,8 @@ export interface KostenPosten {
   bezahlt?: boolean
   am?: string
   erfasstAm: string
+  betragEur?: number
+  kommentar?: string
 }
 
 /* --- Eingaben zurechtstutzen ------------------------------------------------ */
@@ -1142,6 +1144,8 @@ async function aendern(req: VercelRequest, res: VercelResponse) {
         ...(k.bezahlt === true ? { bezahlt: true } : {}),
         ...(text(k.am, 30) ? { am: text(k.am, 30) } : {}),
         erfasstAm: text(k.erfasstAm, 30) || jetzt,
+        ...(k.betragEur !== undefined && k.betragEur !== null ? { betragEur: zahl(k.betragEur) } : {}),
+        ...(text(k.kommentar, 120) ? { kommentar: text(k.kommentar, 120) } : {}),
       })
     }
     bestellung.kosten = raus.length > 0 ? raus : undefined

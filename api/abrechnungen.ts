@@ -63,6 +63,8 @@ interface Abrechnung {
   erstelltAm: string
   erledigtAm?: string
   notiz?: string
+  modell?: 'zweier'
+  einkassiertVon?: Beteiligter
   auftraege: AbrechnungAuftrag[]
   posten: AbrechnungPosten[]
   erloesChf: number
@@ -188,6 +190,9 @@ function ausKoerper(k: Record<string, unknown>): Abrechnung | string {
     nummer,
     erstelltAm: new Date().toISOString(),
     ...(text(k.notiz, 300) ? { notiz: text(k.notiz, 300) } : {}),
+    ...(k.modell === 'zweier' ? { modell: 'zweier' as const } : {}),
+    ...(BETEILIGTE.includes(k.einkassiertVon as Beteiligter)
+      ? { einkassiertVon: k.einkassiertVon as Beteiligter } : {}),
     auftraege: liste,
     posten: kosten,
     erloesChf: zahl(k.erloesChf),

@@ -134,7 +134,7 @@ const PAARE = {
     'Zugesagt, aber noch nicht bei Bora. Mehrere Aufträge zu einem Paket zusammenführen und als Ganzes bestellen.',
     'Onaylandı ama henüz Bora’da değil. Birden fazla siparişi tek pakette birleştirip bir bütün olarak sipariş edin.',
   ],
-  phaseBora: ['Bei Bora', 'Bora’da'],
+  phaseBora: ['Beim Lieferanten', 'Tedarikçide'],
   phaseBoraSatz: [
     'Bestellt. Sobald die Sendung läuft: Haken «Unterwegs» und, wenn es eine gibt, die Sendungsnummer.',
     'Sipariş verildi. Gönderi yola çıkınca: «Yolda» işareti ve varsa gönderi numarası.',
@@ -678,7 +678,7 @@ const PAARE = {
    */
   zKargoMwst: ['Kargo & MWST', 'Kargo & KDV'],
 
-  zBetriebskostenTitel: ['Betriebskosten', 'İşletme giderleri'],
+  zBetriebskostenTitel: ['Betriebsausgaben', 'İşletme giderleri'],
   /*
    * NICHT MEHR NUR "NETZKOSTEN": Seit die Montage Aufwand ist, steht sie in
    * derselben Tabelle. Ein Titel, der nur die Netze nennt, waere falsch.
@@ -837,6 +837,66 @@ const PAARE = {
     'Veriler yüklenemedi.',
   ],
   zAnmeldungFehler: ['Die Anmeldung ging schief.', 'Giriş başarısız oldu.'],
+
+  /* --- Finanzen ab 2027 -------------------------------------------------- */
+  fAuftraege: ['Aufträge', 'Siparişler'],
+  fLaufend: ['Laufend', 'Devam eden'],
+  fAbgerechnet: ['Abgerechnet', 'Hesaplaşıldı'],
+  fVorZusage: ['Vor Zusage', 'Onay öncesi'],
+  fKeine: ['Hier steht gerade nichts.', 'Şu an burada bir şey yok.'],
+  fStatus: ['Status', 'Durum'],
+  fKostenBezahlt: ['Lieferant bezahlt', 'Tedarikçi ödendi'],
+  fAktionen: ['Aktionen', 'İşlemler'],
+  fKostenBegleichen: ['Kosten begleichen', 'Masrafları öde'],
+  fDetailsBearbeiten: ['Details bearbeiten', 'Detayları düzenle'],
+  fNetze: ['Netze', 'Sineklikler'],
+  fVersand: ['Versand', 'Kargo'],
+  fEinfuhr: ['Einfuhr und Zoll', 'İthalat ve gümrük'],
+  fEinfuhrKurz: ['Einfuhr', 'İthalat'],
+  fGeschaetzt: ['geschätzt {betrag}', 'tahmini {betrag}'],
+  fBezahltVon: ['Bezahlt von', 'Ödeyen'],
+  fNichtBezahlt: ['noch nicht bezahlt', 'henüz ödenmedi'],
+  fKommentar: ['Kommentar (freiwillig)', 'Not (isteğe bağlı)'],
+  fBegleichenSatz: [
+    'Was beim Lieferanten bezahlt ist: Person wählen. Wer bezahlt hat, bekommt es beim Abrechnen zurück. Nochmals tippen nimmt es weg.',
+    'Tedarikçiye ödenenler için kişiyi seç. Ödeyen kişi hesaplaşmada geri alır. Tekrar dokunmak kaldırır.',
+  ],
+  fSchonZurueck: ['schon abgerechnet', 'zaten hesaplaşıldı'],
+  fAusgeliefert: ['Ausgeliefert', 'Teslim edildi'],
+  fAusgeliefertBezahlt: ['Ausgeliefert · bezahlt', 'Teslim edildi · ödendi'],
+  fAusgeliefertOffen: ['Ausgeliefert · Zahlung offen', 'Teslim edildi · ödeme bekleniyor'],
+  fImEntwurf: ['im Abrechnungs-Entwurf', 'hesaplaşma taslağında'],
+  fAbrechnen: ['Abrechnen', 'Hesaplaş'],
+  fAbAuftraege: ['Aufträge', 'Siparişler'],
+  fAbAusgaben: ['Betriebsausgaben', 'İşletme giderleri'],
+  fKostenOffen: ['Kosten offen', 'Masraf açık'],
+  fNichtGeliefert: ['noch nicht ausgeliefert', 'henüz teslim edilmedi'],
+  fNichtBezahltKunde: ['Kunde hat noch nicht bezahlt', 'Müşteri henüz ödemedi'],
+  fGiltAls: [
+    'Mit dem Abrechnen gilt der Auftrag als ausgeliefert, montiert und bezahlt, und sein Status wird so gesetzt.',
+    'Hesaplaşma ile sipariş teslim edilmiş, monte edilmiş ve ödenmiş sayılır; durumu buna göre değişir.',
+  ],
+  fJaSo: ['Ja, so abrechnen', 'Evet, böyle hesaplaş'],
+  fNein: ['Nein', 'Hayır'],
+  fEinkassiert: ['Einkassiert hat', 'Parayı alan'],
+  fKostenAuftraege: ['Kosten Aufträge (Lieferant)', 'Sipariş masrafları (tedarikçi)'],
+  fGewinn: ['Gewinn', 'Kâr'],
+  fZurueckPlus: ['{zurueck} zurück + {anteil} Gewinn', '{zurueck} iade + {anteil} kâr'],
+  fUeberweist: ['{von} überweist {an} {betrag}.', '{von}, {an} kişisine {betrag} gönderir.'],
+  fNichtsZuUeberweisen: ['Niemand muss jemandem etwas überweisen.', 'Kimsenin kimseye para göndermesi gerekmiyor.'],
+  fAbrechnungErstellen: ['Abrechnung erstellen', 'Hesaplaşma oluştur'],
+  fNichtsGewaehlt: ['Nichts angekreuzt.', 'Hiçbir şey seçilmedi.'],
+  fEntwurfSatz: [
+    'Prüfen, Geld überweisen, dann abschliessen. Danach ist die Abrechnung fest.',
+    'Kontrol et, parayı gönder, sonra kapat. Sonrasında hesaplaşma kesinleşir.',
+  ],
+  fAbschliessen: ['Abschliessen', 'Kapat'],
+  fAendern: ['Ändern', 'Değiştir'],
+  fFruehere: ['Frühere Abrechnungen ({n})', 'Önceki hesaplaşmalar ({n})'],
+  fFruehereZu: ['Frühere ausblenden', 'Öncekileri gizle'],
+  fNotiz: ['Notiz', 'Not'],
+  fKennzahlen: ['Kennzahlen', 'Göstergeler'],
+  fMitBora: ['mit Bora (bis 2026)', 'Bora ile (2026’ya kadar)'],
 } as const satisfies Record<string, Paar>
 
 export type AdminTexte = { [K in keyof typeof PAARE]: string }

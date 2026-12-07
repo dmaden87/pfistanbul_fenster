@@ -3,30 +3,24 @@ import type { Auslage, AuslagenKategorie, Beteiligter } from '../../types'
 import { beteiligte } from '../../data/kostenConfig'
 import { betragOderNull, formatChf } from '../../lib/format'
 import { istErledigt } from '../../lib/pl'
-import type { Warenkosten } from '../../lib/pl'
 import { fuelle, useSprache } from '../admin/sprache'
 
 /**
- * Die Kostenseite: zuerst die Netzkosten, dann die laufenden Auslagen.
- *
- * DIE NETZKOSTEN STEHEN OBEN, GERECHNET. Sie gehoeren zu den Auftraegen und
- * werden nirgends eingetippt – wer sie hier von Hand erfasste, haette
- * dasselbe Geld an zwei Stellen und eine zweimal belastete Marge. Von Hand
- * kommt nur, was zu keinem Auftrag gehoert: Werbung, Server, Material,
- * Fahrten.
+ * Die Betriebsausgaben: was zu keinem Auftrag gehoert - Werbung, Server,
+ * Material, Fahrten. Die Kosten der Auftraege stehen nicht hier, sondern
+ * je Auftrag unter "Kosten begleichen".
  */
 
 const KATEGORIEN: AuslagenKategorie[] =
   ['marketing', 'infrastruktur', 'material', 'werkzeug', 'fahrten', 'sonstiges']
 
-const TRAEGER: Beteiligter[] = ['bora', 'ufuk', 'deniz']
+/* Seit 2027 nur noch wir zwei - Bora legt nichts mehr aus. */
+const TRAEGER: Beteiligter[] = ['ufuk', 'deniz']
 
 const heute = () => new Date().toISOString().slice(0, 10)
 
 interface Props {
   auslagen: Auslage[]
-  /** Die gerechneten Warenkosten der festen Auftraege – nur zum Anzeigen. */
-  netzkosten: Warenkosten
   onAnlegen: (a: Omit<Auslage, 'id' | 'erfasstAm'>) => Promise<void>
   onAendern: (id: string, teil: Partial<Auslage>) => Promise<void>
   onEntfernen: (id: string) => Promise<void>
@@ -35,7 +29,7 @@ interface Props {
 }
 
 export function AuslagenListe({
-  auslagen, netzkosten, onAnlegen, onAendern, onEntfernen, abgerechnet,
+  auslagen, onAnlegen, onAendern, onEntfernen, abgerechnet,
 }: Props) {
   const { t } = useSprache()
   const TITEL: Record<AuslagenKategorie, string> = {
@@ -93,69 +87,10 @@ export function AuslagenListe({
   const versteckt = auslagen.filter(erledigt).length
 
   return (
-    <div className="zahlen__block">
+    <div className="fblock fauslagen">
       <h2>{t.zBetriebskostenTitel}</h2>
 
-      <div className="zahlen__rollen"><table className="zahlen__tabelle zahlen__tabelle--schmal">
-        <tbody>
-          <tr>
-            <td>{t.zHerstellung}</td>
-            <td className="zahlen__zahl">{formatChf(netzkosten.herstellungChf)}</td>
-          </tr>
-          {/*
-            KARGO ZUERST, die Einzelzeilen nur noch, wo es sie gibt. Neue
-            Auftraege tragen Fracht und Steuer zusammen, wie Bora sie
-            stellt; alte Datensaetze haben sie getrennt erfasst und behalten
-            ihre Zeilen.
-          */}
-          {netzkosten.kargoChf > 0 && (
-            <tr>
-              <td>{t.zKargoMwst}</td>
-              <td className="zahlen__zahl">{formatChf(netzkosten.kargoChf)}</td>
-            </tr>
-          )}
-          {netzkosten.lieferungChf > 0 && (
-            <tr>
-              <td>{t.zLieferkosten}</td>
-              <td className="zahlen__zahl">{formatChf(netzkosten.lieferungChf)}</td>
-            </tr>
-          )}
-          {netzkosten.mwstChf > 0 && (
-            <tr>
-              <td>{t.zEinfuhrsteuer}</td>
-              <td className="zahlen__zahl">{formatChf(netzkosten.mwstChf)}</td>
-            </tr>
-          )}
-          {netzkosten.montageChf > 0 && (
-            <tr>
-              <td>{t.zMontageSchuld}</td>
-              <td className="zahlen__zahl">{formatChf(netzkosten.montageChf)}</td>
-            </tr>
-          )}
-          {netzkosten.weitereChf > 0 && (
-            <tr>
-              <td>{t.zWeitereKosten}</td>
-              <td className="zahlen__zahl">{formatChf(netzkosten.weitereChf)}</td>
-            </tr>
-          )}
-          <tr className="zahlen__strich">
-            <td><strong>{t.zNetzkosten}</strong></td>
-            <td className="zahlen__zahl"><strong>{formatChf(netzkosten.summeChf)}</strong></td>
-          </tr>
-          <tr>
-            <td>{t.zDavonOffen}</td>
-            <td className="zahlen__zahl">{formatChf(netzkosten.offenChf)}</td>
-          </tr>
-        </tbody>
-      </table></div>
       <p className="zahlen__hinweis">
-        {fuelle(t.zNetzkostenSatz, { n: netzkosten.auftraege })}
-      </p>
-
-      <h3 className="zahlen__unterkopf">{t.zWeitereKosten}</h3>
-      <p className="zahlen__hinweis">
-        {t.zManuell}
-        {' '}
         {fuelle(t.zBetriebskostenSatz, {
           n: auslagen.length, summe: formatChf(summe), offen: formatChf(offen),
         })}
