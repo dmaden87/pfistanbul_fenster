@@ -1,44 +1,54 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { kostensaetzeLaden } from '../../lib/einstellungen'
 import type {
-  Abrechnung, AdminStatus, Auslage, Bestellung, KostenArt, KostenPosten,
+  Abrechnung, AdminStatus, Auslage, BestellAenderung, Bestellung, KostenPosten,
 } from '../../types'
 import {
   adminStatus, aendereAbrechnung, aendereAuslage, aendereBestellung, anmelden,
-  entferneAbrechnung, entferneAuslage, ladeAbrechnungen, ladeAuslagen, ladeBestellungen,
+  entferneAbrechnung, entferneAuslage, entferneBestellung, ladeAbrechnungen, ladeAuslagen, ladeBestellungen,
   legeAbrechnungAn, legeAuslageAn,
 } from '../../lib/adminApi'
-import { beteiligte, kostenConfig } from '../../data/kostenConfig'
 import { formatChf } from '../../lib/format'
+import { shopConfig } from '../../data/shopConfig'
+import { abschnittFuer, bezahltAm } from '../../lib/phasen'
 import {
-  abrechnungEntwurf, abrechnungJePosten, abrechnungZahlen, abschnitte,
-  ausgeglicheneSchulden, forecast, kennzahlen, naechsteAbrechnungsnummer,
-  abgerechneteAuslagen, abschlussSchritte, freiePosten, offeneEinnahmen, offeneForderungen, offeneSchulden,
-  postenSchluessel,
-  postenSummeFuer, sendungen, warenkosten, zaehltPhase, zahlenFuer,
-  type Periode, type SchuldPosten,
+  abgerechneteAuslagen, abschlussSchritte, abschnitte, forecast, kennzahlen, naechsteAbrechnungsnummer,
+  type Periode,
 } from '../../lib/pl'
-import { AbrechnungBlatt } from './AbrechnungBlatt'
-import { KostenEditor } from './KostenEditor'
+import { zweierEntwurf, zweierZahlen } from '../../lib/finanzen'
 import { AuslagenListe } from './AuslagenListe'
 import { SprachRahmen } from '../admin/SprachRahmen'
 import { AdminBereiche, type AdminBereich } from '../admin/AdminBereiche'
+import { BestellKarte } from '../admin/BestellKarte'
+import { Offerte } from '../admin/Offerte'
+import { Quittung } from '../admin/Quittung'
+import { Bestellauftrag } from '../admin/Bestellauftrag'
 import { fuelle, useSprache } from '../admin/sprache'
+import { AuftragsListe } from '../finanzen/AuftragsListe'
+import { KostenDialog } from '../finanzen/KostenDialog'
+import { Abrechnen, type Erstellen } from '../finanzen/Abrechnen'
+import { Dialog } from '../finanzen/Dialog'
+import '../admin/AdminPage.css'
 import './ZahlenPage.css'
+import '../finanzen/Finanzen.css'
 
 /**
- * Der Bereich "Zahlen": Erfolgsrechnung, Kosten, offene Posten.
+ * Der Bereich "Finanzen".
  *
- * GETRENNT VOM ADMINBEREICH, mit Absicht. Dort steht das Verkaufs-CRM und
- * nennt nur Verkaufspreise und Erloese; hier stehen Einkauf, Marge und wer
- * wem was schuldet. Dieselbe Anmeldung, dieselben Daten – zwei Sichten, die
- * sich nicht ins Gehege kommen.
+ * SEIT DEZEMBER 2026 OHNE BORA UND OHNE PAKETE. Von oben nach unten, wie
+ * Deniz es gezeichnet hat:
  *
- * Gerechnet wird bei jedem Laden neu aus den Bestellungen. Es gibt keinen
- * zweiten Datenbestand, der veralten koennte.
+ *  1. Die Auftraege in drei Reitern, je mit "Kosten begleichen" (wer von
+ *     uns hat den Lieferanten bezahlt) und "Details bearbeiten" (dieselbe
+ *     Karte wie unter Auftraege).
+ *  2. Die Betriebsausgaben, wie bisher.
+ *  3. Abrechnen: Wer vorgeleistet hat, bekommt es zurueck, der Rest geht
+ *     halbe-halbe. Wer einkassiert hat, ueberweist dem anderen.
+ *  4. Die Kennzahlen, unveraendert, ganz unten.
+ *
+ * Gerechnet wird bei jedem Laden neu aus den Bestellungen. Die Rechnung
+ * steht in src/lib/finanzen.ts (neu) und src/lib/pl.ts (Kennzahlen).
  */
-
-
 
 interface Props {
   /** Zur Webseite. */
@@ -46,17 +56,10 @@ interface Props {
   onWechsel: (bereich: AdminBereich) => void
 }
 
-/**
- * Die aeussere Huelle setzt nur den Sprachrahmen – dieselbe Wahl wie im
- * Adminbereich, gespeichert an derselben Stelle. Die Maske steckt darin,
- * damit sie den Rahmen benutzen kann.
- */
-export function ZahlenPage(props: Props) {
-  return (
-    <SprachRahmen>
-      <ZahlenMaske {...props} />
-    </SprachRahmen>
-  )
+interface OffenesBlatt {
+  ids: string[]
+  art: 'anfrage' | 'bestellung'
+  nummer: string
 }
 
 function ZahlenMaske({ onBack, onWechsel }: Props) {
@@ -68,36 +71,17 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
   const [status, setStatus] = useState<AdminStatus | null>(null)
   const [bestellungen, setBestellungen] = useState<Bestellung[]>([])
   const [auslagen, setAuslagen] = useState<Auslage[]>([])
+  const [abrechnungen, setAbrechnungen] = useState<Abrechnung[]>([])
   const [passwort, setPasswort] = useState('')
   const [fehler, setFehler] = useState<string | null>(null)
   const [laedt, setLaedt] = useState(true)
   const [sendet, setSendet] = useState(false)
   const [periode, setPeriode] = useState<Periode>('ytd')
-  const [offenerEditor, setOffenerEditor] = useState<string | null>(null)
-  const [abrechnungen, setAbrechnungen] = useState<Abrechnung[]>([])
-  /*
-   * Die Auswahl liegt im Browser, nicht auf dem Server: Sie ist ein paar
-   * Klicks lang und keine Tatsache. Erst "Abrechnen" macht daraus einen
-   * Entwurf, und der steht dann fuer alle gleich da.
-   */
-  const [gewaehlteAuftraege, setGewaehlteAuftraege] = useState<string[]>([])
-  const [gewaehltePosten, setGewaehltePosten] = useState<string[]>([])
-  const [offeneHistorie, setOffeneHistorie] = useState<string | null>(null)
-  const [zeigeAusgeglichen, setZeigeAusgeglichen] = useState(false)
-
-  /*
-   * Die festen Kostenarten heissen hier, nicht in src/lib/pl.ts: Dort stuende
-   * deutscher Text, der auch in der tuerkischen Ansicht deutsch bliebe.
-   */
-  const KOSTENTITEL: Record<KostenArt | 'auslage' | 'montage', string> = {
-    herstellung: t.zHerstellung,
-    lieferung: t.zLieferkosten,
-    mwst: t.zEinfuhrsteuer,
-    kargo: t.zKargoMwst,
-    weiteres: t.zWeitereKosten,
-    auslage: t.zBetriebskosten,
-    montage: t.zMontageSchuld,
-  }
+  const [kostenFuer, setKostenFuer] = useState<string | null>(null)
+  const [detailsFuer, setDetailsFuer] = useState<string | null>(null)
+  const [offeneOfferte, setOffeneOfferte] = useState<string | null>(null)
+  const [offeneQuittung, setOffeneQuittung] = useState<string | null>(null)
+  const [blatt, setBlatt] = useState<OffenesBlatt | null>(null)
 
   const laden = useCallback(async () => {
     setLaedt(true)
@@ -119,17 +103,16 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
       }
       setFehler(null)
     } catch (f) {
-      /*
-       * Den eigenen Satz setzt die Anzeige, nicht diese Funktion: Sonst
-       * haengt `laden` an den Texten und wird bei jedem Sprachwechsel neu
-       * gebaut – und mit ihr der useEffect, der sie aufruft.
-       */
+      /* Den eigenen Satz setzt die Anzeige - sonst haengt `laden` an den Texten. */
       setFehler(f instanceof Error ? f.message : 'laden')
     }
     setLaedt(false)
   }, [])
 
   useEffect(() => { void laden() }, [laden])
+
+  const schliesseKosten = useCallback(() => setKostenFuer(null), [])
+  const schliesseDetails = useCallback(() => setDetailsFuer(null), [])
 
   const handleAnmelden = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -172,71 +155,75 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
     )
   }
 
-  /* --- Gerechnet wird hier, bei jedem Laden neu ---------------------------- */
+  /* --- Schreiben ---------------------------------------------------------- */
 
-  /*
-   * ALLES AB DER ZUSAGE, auch das von Hand Ausgenommene. Sonst verschwaende
-   * ein Auftrag beim Anklicken von "zaehlt mit" samt seinem Kaestchen, und
-   * er liesse sich nie wieder hereinholen. Gerechnet wird trotzdem nur mit
-   * den eingerechneten – das entscheidet `inRechnung` in der Auswertung,
-   * nicht diese Liste.
+  /**
+   * Aendert eine Bestellung und uebernimmt die Antwort des Servers - wie im
+   * Bereich Auftraege. Der Server rechnet Summen selbst.
    */
-  const zeilen = bestellungen.filter(zaehltPhase).map((b) => ({ b, z: zahlenFuer(b) }))
-  const perioden = abschnitte(bestellungen, auslagen, periode)
-  const k = kennzahlen(bestellungen, auslagen, abrechnungen)
-  const aussicht = forecast(bestellungen)
-  const forderungen = offeneForderungen(bestellungen)
-  const schulden = offeneSchulden(bestellungen, auslagen, abrechnungen)
-  const netzkosten = warenkosten(bestellungen)
-  const entwurf = abrechnungen.find((a) => !a.erledigtAm)
-  const erledigte = abrechnungen.filter((a) => a.erledigtAm)
-  const einnahmen = offeneEinnahmen(bestellungen, abrechnungen)
-  /* Die Posten, die an keinem Auftrag haengen - sie fahren nie von selbst mit. */
-  const frei = freiePosten(schulden)
-  const ausgeglichen = ausgeglicheneSchulden(bestellungen, auslagen, abrechnungen)
-  const inAbrechnung = abrechnungJePosten(abrechnungen)
+  const handleAendern = async (id: string, aenderung: BestellAenderung) => {
+    try {
+      const neu = await aendereBestellung(id, aenderung)
+      setBestellungen((liste) => liste.map((b) => (b.id === id ? neu : b)))
+    } catch (f) {
+      setFehler(f instanceof Error ? f.message : t.zSpeichernSchiefgelaufen)
+      await laden()
+      throw f
+    }
+  }
 
-  /* Sendungen: die Pakete, wie sie zu Bora gegangen sind - gerechnet in pl.ts. */
-  const pakete = sendungen(bestellungen)
+  const handleLoeschen = async (id: string) => {
+    setDetailsFuer(null)
+    setBestellungen((liste) => liste.filter((b) => b.id !== id))
+    try {
+      await entferneBestellung(id)
+    } catch (f) {
+      setFehler(f instanceof Error ? f.message : t.zSpeichernSchiefgelaufen)
+      await laden()
+    }
+  }
 
-  /*
-   * ABGERECHNET WIRD PRO AUFTRAG: Wer einen Auftrag ankreuzt, nimmt seine
-   * Kosten mit - Netze, Kargo, Montage. Das Kaestchen daneben ist dann
-   * gesetzt und gesperrt, damit man sieht, was mitgeht, und es nicht
-   * versehentlich wieder herausnimmt.
-   */
-  const mitAuftrag = (p: { bestellungId?: string }) =>
-    p.bestellungId !== undefined && gewaehlteAuftraege.includes(p.bestellungId)
-
-  const waehleAuftrag = (id: string, an: boolean) =>
-    setGewaehlteAuftraege((l) => (an ? [...l, id] : l.filter((x) => x !== id)))
-  const waehlePosten = (schluessel: string, an: boolean) =>
-    setGewaehltePosten((l) => (an ? [...l, schluessel] : l.filter((x) => x !== schluessel)))
+  const kostenSpeichern = async (id: string, kosten: KostenPosten[]) => {
+    const neu = await aendereBestellung(id, { kosten })
+    setBestellungen((liste) => liste.map((b) => (b.id === id ? neu : b)))
+  }
 
   /**
    * Aus der Auswahl einen Entwurf machen.
    *
-   * GERECHNET WIRD HIER UND MITGESCHICKT. Die Formel steht in src/lib/pl.ts,
-   * und api/ darf von dort nicht importieren - der Server legt ab, was
-   * ankommt. Die Zeilen gehen mit ihren Betraegen mit, damit der Beleg
-   * spaeter nicht davon abhaengt, ob es den Auftrag noch gibt.
+   * ZUERST DER STATUS. Ein Auftrag, der beim Ankreuzen noch nicht
+   * ausgeliefert oder bezahlt war, gilt mit dem Abrechnen als ausgeliefert,
+   * montiert und bezahlt - so hat Deniz es entschieden, und so wird es
+   * gespeichert, bevor die Abrechnung entsteht. Geht danach etwas schief,
+   * ist der Auftrag nur ausgeliefert, nicht doppelt abgerechnet.
    */
-  const abrechnen = async () => {
-    const { auftraege, posten } = abrechnungEntwurf(
-      einnahmen, schulden, gewaehlteAuftraege, gewaehltePosten,
-    )
+  const erstellen = async ({ auftraege, auslagen: ausgaben, einkassiertVon }: Erstellen) => {
     setSendet(true)
     setFehler(null)
     try {
+      const aktuell: Bestellung[] = []
+      for (const b of auftraege) {
+        const aenderung: BestellAenderung = {}
+        if (!(b.status === 'ausliefern' && b.ausgeliefertAm)) {
+          aenderung.status = 'ausliefern'
+          if (!b.ausgeliefertAm) aenderung.ausgeliefert = true
+        }
+        if (!bezahltAm(b)) aenderung.bezahlt = true
+        if (Object.keys(aenderung).length === 0) { aktuell.push(b); continue }
+        const neu = await aendereBestellung(b.id, aenderung)
+        setBestellungen((l) => l.map((x) => (x.id === b.id ? neu : x)))
+        aktuell.push(neu)
+      }
+      const e = zweierEntwurf(aktuell, ausgaben, einkassiertVon)
       const neu = await legeAbrechnungAn({
         nummer: naechsteAbrechnungsnummer(abrechnungen),
-        auftraege,
-        posten,
-        ...abrechnungZahlen(auftraege, posten),
+        modell: 'zweier',
+        einkassiertVon,
+        auftraege: e.auftraege,
+        posten: e.posten,
+        ...zweierZahlen(e.auftraege, e.posten, einkassiertVon),
       })
       setAbrechnungen((l) => [neu, ...l])
-      setGewaehlteAuftraege([])
-      setGewaehltePosten([])
     } catch (f) {
       setFehler(f instanceof Error ? f.message : t.zSpeichernSchiefgelaufen)
     }
@@ -244,33 +231,14 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
   }
 
   /**
-   * Den Entwurf abschliessen.
-   *
-   * ERST DIE POSTEN, DANN DER ABSCHLUSS. Geht zwischendurch etwas schief,
-   * steht die Abrechnung noch offen und laesst sich noch einmal abschliessen
-   * - ein paar Posten sind dann schon auf bezahlt, und das Wiederholen
-   * setzt sie noch einmal auf denselben Wert. Umgekehrt waere der Beleg
-   * fertig und die Auslagen stuenden weiter offen.
+   * Den Entwurf abschliessen: erst die Posten als zurueckbezahlt vermerken,
+   * dann die Abrechnung festschreiben. Was zu schreiben ist, rechnet pl.ts
+   * (abschlussSchritte) - ein Schreibvorgang je Auftrag, nie je Posten.
    */
-  const erledigen = async (a: Abrechnung) => {
+  const abschliessen = async (a: Abrechnung) => {
     setSendet(true)
     setFehler(null)
     try {
-      /*
-       * EIN SCHREIBVORGANG JE AUFTRAG, NICHT JE POSTEN.
-       *
-       * Hier lief eine Schleife ueber die Posten, und jeder Durchgang baute
-       * seine Kostenliste aus demselben alten `b.kosten` - dem Stand vor
-       * dem ersten Schreiben. Bei einem Auftrag mit Netzen, Fracht und Zoll
-       * schrieb der zweite Durchgang also den ersten wieder weg, der dritte
-       * den zweiten. Von drei abgerechneten Posten blieb genau einer auf
-       * bezahlt; die anderen standen weiter als Schuld bei Bora, obwohl er
-       * sein Geld hatte. Wer danach noch einmal abrechnet, zahlt doppelt.
-       *
-       * Jetzt werden die Posten erst nach Auftrag gebuendelt und dann in
-       * einem Zug geschrieben.
-       */
-      /* Was zu schreiben ist, rechnet pl.ts (abschlussSchritte) - dieselbe Funktion wie in der App. */
       const schritte = abschlussSchritte(a, bestellungen)
       for (const id of schritte.auslagen) {
         const neu = await aendereAuslage(id, { bezahlt: true })
@@ -299,56 +267,84 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
     setSendet(false)
   }
 
-  /**
-   * Ein als bezahlt markierter Posten wird wieder geoeffnet.
-   *
-   * KEINE EINBAHNSTRASSE. Eine Weile hiess das Haekchen bei "Wem wir was
-   * schulden" noch "ist zurueckbezahlt" und schrieb sofort - lange bevor es
-   * Abrechnungen gab. Wer damals nur schauen wollte, was passiert, hat etwas
-   * als beglichen hinterlassen, das nie beglichen wurde.
-   */
-  const wiederOeffnen = async (p: SchuldPosten) => {
-    if (p.auslageId) {
-      const neu = await aendereAuslage(p.auslageId, { bezahlt: false })
-      setAuslagen((l) => l.map((x) => (x.id === p.auslageId ? neu : x)))
-      return
+  const notizSpeichern = async (a: Abrechnung, notiz: string) => {
+    try {
+      const neu = await aendereAbrechnung(a.id, { notiz })
+      setAbrechnungen((l) => l.map((x) => (x.id === a.id ? neu : x)))
+    } catch (f) {
+      setFehler(f instanceof Error ? f.message : t.zSpeichernSchiefgelaufen)
     }
-    const b = bestellungen.find((x) => x.id === p.bestellungId)
-    if (!b) return
-    await kostenSpeichern(
-      b.id,
-      (b.kosten ?? []).map((k) => (k.id === p.postenId ? { ...k, bezahlt: false } : k)),
-    )
   }
 
-  const kostenSpeichern = async (id: string, kosten: KostenPosten[]) => {
-    const neu = await aendereBestellung(id, { kosten })
-    setBestellungen((liste) => liste.map((b) => (b.id === id ? neu : b)))
+  /* --- Druckansichten aus der Karte, wie unter Auftraege --------------------- */
+
+  const offerte = offeneOfferte ? bestellungen.find((b) => b.id === offeneOfferte) : undefined
+  if (offerte) {
+    return <section className="section"><div className="shell">
+      <Offerte bestellung={offerte} onZurueck={() => setOffeneOfferte(null)} />
+    </div></section>
+  }
+  const quittung = offeneQuittung ? bestellungen.find((b) => b.id === offeneQuittung) : undefined
+  if (quittung) {
+    return <section className="section"><div className="shell">
+      <Quittung bestellung={quittung} onZurueck={() => setOffeneQuittung(null)} />
+    </div></section>
+  }
+  if (blatt) {
+    return <section className="section"><div className="shell">
+      <Bestellauftrag bestellungen={bestellungen.filter((b) => blatt.ids.includes(b.id))}
+        art={blatt.art} nummer={blatt.nummer} onZurueck={() => setBlatt(null)} />
+    </div></section>
   }
 
-  /* Ein Haekchen bei "Wer uns was schuldet": Das Geld ist eingegangen. */
-  const einkassiert = async (id: string, ja: boolean) => {
-    const neu = await aendereBestellung(id, { bezahlt: ja })
-    setBestellungen((liste) => liste.map((b) => (b.id === id ? neu : b)))
-  }
+  /* --- Gerechnet wird hier, bei jedem Laden neu ---------------------------- */
 
+  const perioden = abschnitte(bestellungen, auslagen, periode)
+  const k = kennzahlen(bestellungen, auslagen, abrechnungen)
+  const aussicht = forecast(bestellungen)
+  const kostenAuftrag = kostenFuer ? bestellungen.find((b) => b.id === kostenFuer) : undefined
+  const detailAuftrag = detailsFuer ? bestellungen.find((b) => b.id === detailsFuer) : undefined
 
   return (
     <section className="section zahlen">
       <div className="shell">
         <AdminBereiche aktiv="finanzen" onWechsel={onWechsel} onAktualisieren={() => void laden()} />
-        <div className="zahlen__kopf">
-          <h1>{t.zahlenTitel}</h1>
-          <div className="zahlen__kopfknoepfe">
-            <button type="button" className="btn btn--quiet btn--sm" onClick={onBack}>{t.zurueckZurSeite}</button>
-          </div>
-        </div>
+        <h1 className="visually-hidden">{t.zahlenTitel}</h1>
 
         {status.demo === true && (
           <p className="zahlen__demo">{t.zahlenDemo}</p>
         )}
         {fehler && <p className="form-status form-status--error">{fehler === 'laden' ? t.zDatenFehler : fehler}</p>}
 
+        <AuftragsListe bestellungen={bestellungen} abrechnungen={abrechnungen}
+          onKosten={setKostenFuer} onDetails={setDetailsFuer} />
+
+        <AuslagenListe
+          auslagen={auslagen}
+          abgerechnet={abgerechneteAuslagen(abrechnungen)}
+          onAnlegen={async (neu) => {
+            const a = await legeAuslageAn(neu)
+            setAuslagen((l) => [a, ...l])
+          }}
+          onEntfernen={async (id) => {
+            await entferneAuslage(id)
+            setAuslagen((l) => l.filter((x) => x.id !== id))
+          }}
+        />
+
+        <Abrechnen
+          bestellungen={bestellungen}
+          auslagen={auslagen}
+          abrechnungen={abrechnungen}
+          sendet={sendet}
+          onKosten={setKostenFuer}
+          onErstellen={erstellen}
+          onAbschliessen={abschliessen}
+          onVerwerfen={verwerfen}
+          onNotiz={notizSpeichern}
+        />
+
+        <h2 className="fkennzahlen__titel">{t.fKennzahlen}</h2>
         {/* --- Kennzahlen ---------------------------------------------------- */}
         <div className="kennzahlen">
           <div className="kennzahl">
@@ -555,537 +551,39 @@ function ZahlenMaske({ onBack, onWechsel }: Props) {
           <p className="zahlen__hinweis">{t.zFunnelHinweis}</p>
         </div>
 
-        {/* --- Pro Bestellung ------------------------------------------------ */}
-        <div className="zahlen__block">
-          <h2>{t.zProAuftrag}</h2>
-          <p className="zahlen__hinweis">
-            {/*
-              HIER WIRD NICHTS VERWALTET. Es gab einmal ein Kaestchen "zaehlt
-              mit", das einen Auftrag aus den Zahlen nahm - damit liessen sich
-              Auftraege an zwei Orten steuern, im Adminbereich und hier. Ein
-              Auftrag, der nicht zaehlen soll, wird im Adminbereich abgesagt;
-              dann faellt er hier von selbst heraus.
-            */}
-            {t.zProAuftragSatz}
-          </p>
-          <div className="zahlen__rollen"><table className="zahlen__tabelle">
-            <thead>
-              <tr>
-                <th>{t.zAuftrag}</th>
-                <th>{t.paketMarke}</th>
-                <th className="zahlen__zahl">{t.netzeMehrzahl}</th>
-                <th className="zahlen__zahl">{t.montageSumme}</th>
-                <th className="zahlen__zahl">{t.anfahrtSumme}</th>
-                <th className="zahlen__zahl">{t.rabattSumme}</th>
-                <th className="zahlen__zahl">{t.zErloes}</th>
-                <th className="zahlen__zahl">{t.zKosten}</th>
-                <th className="zahlen__zahl">{t.zMarge}</th>
-                <th>{t.zStand}</th>
-                <th>{t.zKosten}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {zeilen.map(({ b, z }) => (
-                <tr key={b.id} className={b.ausserRechnung ? 'zahlen__ausgenommen' : undefined}>
-                  <td data-titel={t.zAuftrag}>
-                    {b.kunde.name}
-                    <span className="zahlen__klein">{b.referenz}</span>
-                  </td>
-                  <td data-titel={t.paketMarke}>{b.paket ?? '–'}</td>
-                  <td data-titel={t.netzeMehrzahl} className="zahlen__zahl">{formatChf(z.netzeChf)}</td>
-                  <td data-titel={t.montageSumme} className="zahlen__zahl">{formatChf(z.montageChf)}</td>
-                  <td data-titel={t.anfahrtSumme} className="zahlen__zahl">{formatChf(z.anfahrtChf)}</td>
-                  <td data-titel={t.rabattSumme} className="zahlen__zahl">
-                    {z.rabattChf > 0 ? `− ${formatChf(z.rabattChf)}` : '–'}
-                  </td>
-                  <td data-titel={t.zErloes} className="zahlen__zahl">{formatChf(z.erloesChf)}</td>
-                  <td data-titel={t.zKosten} className="zahlen__zahl">
-                    {formatChf(z.kostenChf)}
-                    {z.geschaetzt && <span className="kosten__marke">{t.zGeschaetzt}</span>}
-                  </td>
-                  <td data-titel={t.zMarge} className="zahlen__zahl">
-                    <strong>{formatChf(z.margeChf)}</strong>
-                    {z.margeProzent !== null && <span className="zahlen__klein">{z.margeProzent} %</span>}
-                  </td>
-                  <td data-titel={t.zStand}>
-                    {b.ausserRechnung
-                      ? t.zStandNichtGerechnet
-                      : z.einkassiert ? t.zStandEinkassiert
-                      : z.realisiert ? t.zStandOffen : t.zStandErwartet}
-                  </td>
-                  <td data-titel={t.zKosten}>
-                    <button type="button" className="btn btn--quiet btn--sm"
-                      onClick={() => setOffenerEditor(offenerEditor === b.id ? null : b.id)}>
-                      {offenerEditor === b.id ? t.zSchliessen : t.zBearbeiten}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {zeilen.length === 0 && <tr><td colSpan={10}>{t.zKeineAuftraege}</td></tr>}
-            </tbody>
-          </table></div>
-
-          {offenerEditor && (() => {
-            const b = bestellungen.find((x) => x.id === offenerEditor)
-            if (!b) return null
-            return (
-              <div className="zahlen__editor">
-                <h3>{t.zKosten} · {b.kunde.name} · {b.referenz}</h3>
-                <KostenEditor
-                  bestellung={b}
-                  onSpeichern={(kosten) => kostenSpeichern(b.id, kosten)}
-                  onSchliessen={() => setOffenerEditor(null)}
-                />
-              </div>
-            )
-          })()}
-        </div>
-
-        {/* --- Pro Sendung --------------------------------------------------- */}
-        {pakete.length > 0 && (
-          <div className="zahlen__block">
-            <h2>{t.zProSendung}</h2>
-            <div className="zahlen__rollen"><table className="zahlen__tabelle">
-              <thead>
-                <tr>
-                  <th>{t.paketMarke}</th>
-                  <th className="zahlen__zahl">{t.zAuftraege}</th>
-                  <th className="zahlen__zahl">{t.netzeMehrzahl}</th>
-                  <th className="zahlen__zahl">{t.zErloes}</th>
-                  <th className="zahlen__zahl">{t.zKosten}</th>
-                  <th className="zahlen__zahl">{t.zMarge}</th>
-                  <th className="zahlen__zahl">{t.zJeNetz}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pakete.map((p) => (
-                  <tr key={p.paket}>
-                    <td data-titel={t.paketMarke}>{p.paket}</td>
-                    <td data-titel={t.zAuftraege} className="zahlen__zahl">{p.anzahl}</td>
-                    <td data-titel={t.netzeMehrzahl} className="zahlen__zahl">{p.netze}</td>
-                    <td data-titel={t.zErloes} className="zahlen__zahl">{formatChf(p.erloesChf)}</td>
-                    <td data-titel={t.zKosten} className="zahlen__zahl">
-                      {formatChf(p.kostenChf)}
-                      {p.geschaetzt && <span className="kosten__marke">{t.zGeschaetzt}</span>}
-                    </td>
-                    <td data-titel={t.zMarge} className="zahlen__zahl">
-                      <strong>{formatChf(p.margeChf)}</strong>
-                      {p.margeProzent !== null && <span className="zahlen__klein">{p.margeProzent} %</span>}
-                    </td>
-                    <td data-titel={t.zJeNetz} className="zahlen__zahl">
-                      {p.jeNetzChf !== null ? formatChf(p.jeNetzChf) : '–'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          </div>
-        )}
-
-        {/* --- Betriebskosten ------------------------------------------------ */}
-        <AuslagenListe
-          auslagen={auslagen}
-          netzkosten={netzkosten}
-          abgerechnet={abgerechneteAuslagen(abrechnungen)}
-          onAnlegen={async (a) => { const neu = await legeAuslageAn(a); setAuslagen((l) => [neu, ...l]) }}
-          onAendern={async (id, teil) => {
-            const neu = await aendereAuslage(id, teil)
-            setAuslagen((l) => l.map((x) => (x.id === id ? neu : x)))
-          }}
-          onEntfernen={async (id) => { await entferneAuslage(id); setAuslagen((l) => l.filter((x) => x.id !== id)) }}
-        />
-
-        {/* --- Offene Posten ------------------------------------------------- */}
-        {/*
-          ZWEI VERSCHIEDENE HAEKCHEN, und der Unterschied ist der ganze Umbau.
-
-          Links heisst es "das Geld ist eingegangen". Der Auftrag faellt aus
-          den Forderungen und taucht unten bei den Einnahmen auf, die sich
-          abrechnen lassen.
-
-          Rechts heisst es "nimm diese Auslage in die naechste Abrechnung".
-          Frueher hiess es dort "ist zurueckbezahlt", und der Posten
-          verschwand beim Anklicken - das war die Meldung ueber etwas, das
-          schon geschehen war, und nicht der Weg, es zu tun. Zurueckbezahlt
-          wird jetzt beim Abschluss der Abrechnung, und zwar fuer alles
-          darin auf einmal.
-        */}
-        <div className="zahlen__block zahlen__zweispaltig">
-          <div>
-            <h2>{t.zSchuldetUns}</h2>
-            {forderungen.length === 0 ? <p className="zahlen__hinweis">{t.zNichtsOffen}</p> : (
-              <div className="zahlen__rollen"><table className="zahlen__tabelle">
-                <thead>
-                  <tr>
-                    <th>{t.zAuftrag}</th>
-                    <th>{t.zDatum}</th>
-                    <th>{t.zGeliefert}</th>
-                    <th className="zahlen__zahl">{t.zBetrag}</th>
-                    <th>{t.zBezahltFrage}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {forderungen.map((f) => (
-                    <tr key={f.bestellungId}>
-                      <td data-titel={t.zAuftrag}>{f.kunde}</td>
-                      <td data-titel={t.zDatum}>{f.seit.slice(0, 10)}</td>
-                      <td data-titel={t.zGeliefert}>{f.geliefert ? '✓' : '–'}</td>
-                      <td data-titel={t.zBetrag} className="zahlen__zahl">{formatChf(f.betragChf)}</td>
-                      <td data-titel={t.zBezahltFrage}>
-                        <input type="checkbox" checked={false} aria-label={t.zBezahltFrage}
-                          onChange={() => void einkassiert(f.bestellungId, true)} />
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="zahlen__strich">
-                    <td colSpan={3}><strong>{t.zZusammen}</strong></td>
-                    <td className="zahlen__zahl">
-                      <strong>{formatChf(forderungen.reduce((x, f) => x + f.betragChf, 0))}</strong>
-                    </td>
-                    <td />
-                  </tr>
-                </tbody>
-              </table></div>
-            )}
-          </div>
-          <div>
-            <h2>{t.zSchuldenWir}</h2>
-            <p className="zahlen__hinweis">{t.zMontageSchuldSatz}</p>
-            {schulden.length === 0 ? <p className="zahlen__hinweis">{t.zNichtsOffen}</p> : (
-              <div className="zahlen__rollen"><table className="zahlen__tabelle">
-                <thead>
-                  <tr>
-                    <th>{t.zPosten}</th>
-                    <th className="zahlen__zahl">{t.zBetrag}</th>
-                    <th>{t.zAuswaehlen}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schulden.map((sch) => (
-                    <Fragment key={sch.traeger}>
-                      <tr className="zahlen__strich">
-                        <td><strong>{beteiligte[sch.traeger]}</strong></td>
-                        <td className="zahlen__zahl"><strong>{formatChf(sch.betragChf)}</strong></td>
-                        <td />
-                      </tr>
-                      {sch.posten.map((p) => (
-                        /*
-                          DER SCHLUESSEL BRAUCHT DIE HERKUNFT. `postenId`
-                          allein ist nicht eindeutig: Zwei Auftraege koennen
-                          beide einen von Hand erfassten Posten "k1" tragen,
-                          und React verwechselt dann Zeilen - ein Haekchen
-                          erschiene an der falschen. Genau davor warnt der
-                          Kommentar bei postenSchluessel().
-                        */
-                        <tr key={postenSchluessel(p)}>
-                          <td data-titel={t.zPosten}>
-                            {p.bezeichnung ?? KOSTENTITEL[p.art]}
-                            {/*
-                              KEINE MARKE AN DER MONTAGE. "nicht erfasst"
-                              heisst "da fehlt noch ein Beleg" - bei der
-                              Montage fehlt nichts: Sie ergibt sich aus dem
-                              Auftrag und soll nirgends eingetippt werden.
-                            */}
-                            {!p.erfasst && p.art !== 'montage' && (
-                              /*
-                                KEINE MARKE AN DER MONTAGE. "nicht erfasst"
-                                heisst "da fehlt noch ein Beleg" - bei der
-                                Montage fehlt nichts: Sie steht im Auftrag.
-                              */
-                              <span className="kosten__marke">{t.zGerechnet}</span>
-                            )}
-                            <span className="zahlen__klein">
-                              {p.kunde ? `${p.kunde} · ${p.am.slice(0, 10)}` : p.am.slice(0, 10)}
-                            </span>
-                          </td>
-                          <td data-titel={t.zBetrag} className="zahlen__zahl">{formatChf(p.betragChf)}</td>
-                          <td data-titel={t.zAuswaehlen}>
-                            <input type="checkbox" aria-label={t.zAuswaehlen}
-                              disabled={entwurf !== undefined || mitAuftrag(p)}
-                              checked={mitAuftrag(p) || gewaehltePosten.includes(postenSchluessel(p))}
-                              onChange={(e) => waehlePosten(postenSchluessel(p), e.target.checked)} />
-                          </td>
-                        </tr>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table></div>
-            )}
-
-            {/*
-              WAS ALS ERLEDIGT GILT, muss sich ansehen und zuruecknehmen
-              lassen. Zugeklappt, weil es der seltene Fall ist - aber da,
-              weil ein falscher Haken hier bedeutet, dass jemand sein Geld
-              nicht bekommt.
-            */}
-            <div className="zahlen__ausgeglichen">
-              <button type="button" className="btn btn--quiet btn--sm"
-                aria-expanded={zeigeAusgeglichen}
-                onClick={() => setZeigeAusgeglichen(!zeigeAusgeglichen)}>
-                {t.zAusgeglichenTitel} ({ausgeglichen.reduce((n, s) => n + s.posten.length, 0)}) ·{' '}
-                {zeigeAusgeglichen ? t.zAusblenden : t.zAnzeigen}
-              </button>
-              {zeigeAusgeglichen && (
-                <>
-                  <p className="zahlen__hinweis">{t.zAusgeglichenSatz}</p>
-                  {ausgeglichen.length === 0 ? (
-                    <p className="zahlen__hinweis">{t.zAusgeglichenLeer}</p>
-                  ) : (
-                    <div className="zahlen__rollen"><table className="zahlen__tabelle">
-                      <thead>
-                        <tr>
-                          <th>{t.zPosten}</th>
-                          <th className="zahlen__zahl">{t.zBetrag}</th>
-                          <th>{t.zWiederOeffnen}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ausgeglichen.map((sch) => (
-                          <Fragment key={sch.traeger}>
-                            <tr className="zahlen__strich">
-                              <td><strong>{beteiligte[sch.traeger]}</strong></td>
-                              <td className="zahlen__zahl"><strong>{formatChf(sch.betragChf)}</strong></td>
-                              <td />
-                            </tr>
-                            {sch.posten.map((p) => {
-                              const nummer = inAbrechnung.get(postenSchluessel(p))
-                              return (
-                                <tr key={postenSchluessel(p)}>
-                                  <td data-titel={t.zPosten}>
-                                    {p.bezeichnung ?? KOSTENTITEL[p.art]}
-                                    <span className="zahlen__klein">
-                                      {p.kunde ? `${p.kunde} · ${p.am.slice(0, 10)}` : p.am.slice(0, 10)}
-                                    </span>
-                                  </td>
-                                  <td data-titel={t.zBetrag} className="zahlen__zahl">
-                                    {formatChf(p.betragChf)}
-                                  </td>
-                                  <td data-titel={t.zWiederOeffnen}>
-                                    {/*
-                                      Was in einer Abrechnung steckt, bleibt
-                                      zu: Der Beleg sagt, dass das Geld
-                                      geflossen ist. Dafuer steht da, in
-                                      welcher - sonst suchte man vergeblich,
-                                      warum sich nichts anklicken laesst.
-                                    */}
-                                    {nummer ? (
-                                      <span className="zahlen__klein">
-                                        {fuelle(t.zInAbrechnung, { nummer })}
-                                      </span>
-                                    ) : (
-                                      <input type="checkbox" checked aria-label={t.zWiederOeffnen}
-                                        onChange={() => void wiederOeffnen(p)} />
-                                    )}
-                                  </td>
-                                </tr>
-                              )
-                            })}
-                          </Fragment>
-                        ))}
-                      </tbody>
-                    </table></div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* --- Abrechnung ---------------------------------------------------- */}
-        <div className="zahlen__block">
-          <h2>{t.zAbrechnung}</h2>
-
-          {entwurf ? (
-            <>
-              <p className="zahlen__hinweis">
-                <span className="kosten__marke">{t.zEntwurf}</span> {entwurf.nummer} · {t.zEntwurfSatz}
-              </p>
-              <AbrechnungBlatt abrechnung={entwurf} t={t} />
-              <div className="zahlen__werkzeug">
-                <button type="button" className="btn" disabled={sendet}
-                  onClick={() => void erledigen(entwurf)}>
-                  {sendet ? t.zWirdAbgeschlossen : t.zErledigtKnopf}
-                </button>
-                <button type="button" className="btn btn--quiet" disabled={sendet}
-                  onClick={() => void verwerfen(entwurf)}>
-                  {t.zVerwerfenKnopf}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <h3 className="zahlen__unterkopf">{t.zEinnahmen}</h3>
-              <p className="zahlen__hinweis">{t.zEinnahmenSatz} {t.zProAuftragSatz2}</p>
-              {einnahmen.length === 0 ? <p className="zahlen__hinweis">{t.zNichtsEinzunehmen}</p> : (
-                <div className="zahlen__rollen"><table className="zahlen__tabelle">
-                  <thead>
-                    <tr>
-                      <th>{t.zAuftrag}</th>
-                      <th>{t.zDatum}</th>
-                      <th className="zahlen__zahl">{t.zErloes}</th>
-                      {/*
-                        WAS MITGEHT, STEHT DANEBEN. Mit dem Auftrag werden
-                        seine Kosten abgerechnet; ohne diese Spalte muesste
-                        man sie sich aus der Liste rechts zusammensuchen.
-                      */}
-                      <th className="zahlen__zahl">{t.zKosten}</th>
-                      <th className="zahlen__zahl">{t.zBleibt}</th>
-                      <th>{t.zAuswaehlen}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {einnahmen.map((e) => (
-                      <tr key={e.bestellungId}>
-                        <td data-titel={t.zAuftrag}>
-                          {e.kunde}
-                          <span className="zahlen__klein">{e.referenz}</span>
-                        </td>
-                        <td data-titel={t.zDatum}>{e.am.slice(0, 10)}</td>
-                        <td data-titel={t.zErloes} className="zahlen__zahl">{formatChf(e.erloesChf)}</td>
-                        <td data-titel={t.zKosten} className="zahlen__zahl">
-                          − {formatChf(postenSummeFuer(schulden, e.bestellungId))}
-                        </td>
-                        <td data-titel={t.zBleibt} className="zahlen__zahl">
-                          <strong>
-                            {formatChf(e.erloesChf - postenSummeFuer(schulden, e.bestellungId))}
-                          </strong>
-                        </td>
-                        <td data-titel={t.zAuswaehlen}>
-                          <input type="checkbox" aria-label={t.zAuswaehlen}
-                            checked={gewaehlteAuftraege.includes(e.bestellungId)}
-                            onChange={(ev) => waehleAuftrag(e.bestellungId, ev.target.checked)} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-              )}
-
-              {/*
-                WEITERE KOSTEN - und zwar HIER, im Abrechnungsblock.
-                Vorher standen die Kaestchen dafuer nur in "Wem wir was
-                schulden", einem Block weiter oben mit einer anderen
-                Ueberschrift. Wer abrechnen wollte, sah hier eine Liste von
-                Auftraegen und sonst nichts - und hielt es fuer unmoeglich,
-                eine Ausgabe mit in denselben Lauf zu nehmen. Die Mechanik
-                konnte es die ganze Zeit; sie war nur nicht dort, wo man
-                arbeitet.
-
-                Es stehen nur die Posten hier, die an KEINEM Auftrag
-                haengen. Die Kosten eines Auftrags fahren mit ihm mit,
-                sobald er angekreuzt ist - sie hier noch einmal zu zeigen,
-                hiesse 30 Zeilen Wiederholung.
-              */}
-              <h3 className="zahlen__unterkopf">{t.zWeitereAusgaben}</h3>
-              {frei.length === 0 ? (
-                <p className="zahlen__hinweis">{t.zKeineWeiterenKosten}</p>
-              ) : (
-                <>
-                  <p className="zahlen__hinweis">{t.zWeitereKostenSatz}</p>
-                  <div className="zahlen__rollen"><table className="zahlen__tabelle">
-                    <thead>
-                      <tr>
-                        <th>{t.zPosten}</th>
-                        <th>{t.zWer}</th>
-                        <th className="zahlen__zahl">{t.zBetrag}</th>
-                        <th>{t.zAuswaehlen}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {frei.map((p) => (
-                        <tr key={postenSchluessel(p)}>
-                          <td data-titel={t.zPosten}>
-                            {p.bezeichnung ?? KOSTENTITEL[p.art]}
-                            <span className="zahlen__klein">{p.am.slice(0, 10)}</span>
-                          </td>
-                          <td data-titel={t.zWer}>{beteiligte[p.traeger]}</td>
-                          <td data-titel={t.zBetrag} className="zahlen__zahl">{formatChf(p.betragChf)}</td>
-                          <td data-titel={t.zAuswaehlen}>
-                            <input type="checkbox" aria-label={t.zAuswaehlen}
-                              checked={gewaehltePosten.includes(postenSchluessel(p))}
-                              onChange={(e) => waehlePosten(postenSchluessel(p), e.target.checked)} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table></div>
-                </>
-              )}
-
-              {gewaehlteAuftraege.length + gewaehltePosten.length === 0 ? (
-                /*
-                 * Der Satz steht nur da, wenn es ueberhaupt etwas zu waehlen
-                 * gibt. Sonst las sich die Seite zweimal hintereinander wie
-                 * eine Aufforderung ins Leere: "nichts da" und direkt
-                 * darunter "waehle etwas aus".
-                 */
-                (einnahmen.length > 0 || schulden.length > 0) && (
-                  <p className="zahlen__hinweis">{t.zAbrechnungLeer}</p>
-                )
-              ) : (
-                <div className="zahlen__werkzeug">
-                  <button type="button" className="btn" disabled={sendet} onClick={() => void abrechnen()}>
-                    {t.zAbrechnenKnopf}
-                  </button>
-                  <span className="zahlen__hinweis">
-                    {fuelle(t.zAbrechnenSatz, {
-                      a: fuelle(gewaehlteAuftraege.length === 1 ? t.zAuftragZahl : t.zAuftraegeZahl, {
-                        n: gewaehlteAuftraege.length,
-                      }),
-                      p: fuelle(t.zPostenZahl, {
-                        n: abrechnungEntwurf(einnahmen, schulden, gewaehlteAuftraege, gewaehltePosten)
-                          .posten.length,
-                      }),
-                    })}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-
-          <p className="zahlen__hinweis">
-            {fuelle(t.zVerteilungSatz, {
-              kurs: kostenConfig.eurChf,
-              steuer: (kostenConfig.einfuhrsteuer * 100).toFixed(1),
-            })}
-          </p>
-
-          {/* --- Historie ---------------------------------------------------- */}
-          <h3 className="zahlen__unterkopf">{t.zHistorie}</h3>
-          {erledigte.length === 0 ? <p className="zahlen__hinweis">{t.zHistorieLeer}</p> : (
-            <>
-              <p className="zahlen__hinweis">{t.zHistorieSatz}</p>
-              <ul className="abrechnung__liste">
-                {erledigte.map((a) => (
-                  <li key={a.id} className="abrechnung__eintrag">
-                    <button type="button" className="abrechnung__kopf"
-                      aria-expanded={offeneHistorie === a.id}
-                      onClick={() => setOffeneHistorie(offeneHistorie === a.id ? null : a.id)}>
-                      <span className="abrechnung__nummer">{a.nummer}</span>
-                      <span className="zahlen__klein">
-                        {t.zAbrechnungAm} {(a.erledigtAm ?? a.erstelltAm).slice(0, 10)} ·{' '}
-                        {a.auftraege.length} {a.auftraege.length === 1 ? t.zAuftrag : t.zAuftraegeDarin} ·{' '}
-                        {a.posten.length} {t.zPosten}
-                      </span>
-                      <span className="abrechnung__summe">{formatChf(a.erloesChf)}</span>
-                      <span className="abrechnung__pfeil" aria-hidden="true">
-                        {offeneHistorie === a.id ? t.zZuklappen : t.zAufklappen}
-                      </span>
-                    </button>
-                    {offeneHistorie === a.id && (
-                      <div className="abrechnung__inhalt">
-                        {a.notiz && <p className="zahlen__hinweis">{a.notiz}</p>}
-                        <AbrechnungBlatt abrechnung={a} t={t} />
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
       </div>
+
+      {kostenAuftrag && (
+        <KostenDialog bestellung={kostenAuftrag}
+          onSpeichern={(kosten) => kostenSpeichern(kostenAuftrag.id, kosten)}
+          onSchliessen={schliesseKosten} />
+      )}
+      {detailAuftrag && (
+        <Dialog titel={t.fDetailsBearbeiten} untertitel={`${detailAuftrag.kunde.name} · ${detailAuftrag.referenz}`}
+          breit onSchliessen={schliesseDetails}>
+          <div className="admin fdetails">
+            <BestellKarte
+              bestellung={detailAuftrag}
+              abschnitt={abschnittFuer(detailAuftrag)}
+              paket={[detailAuftrag]}
+              montageProNetz={shopConfig.montageChf}
+              onAendern={handleAendern}
+              onLoeschen={(id) => void handleLoeschen(id)}
+              onOfferte={(id) => { setDetailsFuer(null); setOffeneOfferte(id) }}
+              onQuittung={(id) => { setDetailsFuer(null); setOffeneQuittung(id) }}
+              onBlatt={(ids, art, nummer) => { setDetailsFuer(null); setBlatt({ ids, art, nummer }) }}
+            />
+          </div>
+        </Dialog>
+      )}
     </section>
+  )
+}
+
+export function ZahlenPage(props: Props) {
+  return (
+    <SprachRahmen>
+      <ZahlenMaske {...props} />
+    </SprachRahmen>
   )
 }

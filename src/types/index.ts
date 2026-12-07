@@ -524,6 +524,14 @@ export interface KostenPosten {
   /** Wann die Auslage anfiel. Ohne Angabe zaehlt sie beim Erfassungstag. */
   am?: string
   erfasstAm: string
+  /**
+   * Was beim Lieferanten in Euro bezahlt wurde, wo in Euro erfasst wird
+   * (Netze, Versand). `betragChf` ist dann der Betrag zum Kurs von damals -
+   * gerechnet wird immer in Franken, der Euro-Betrag ist der Beleg.
+   */
+  betragEur?: number
+  /** Ein Satz dazu, frei: "Rechnung Nr. 123", "mit Karte". */
+  kommentar?: string
 }
 
 /** Wofuer eine Auslage ohne Bestellbezug angefallen ist. */
@@ -611,6 +619,14 @@ export interface Abrechnung {
   /** Gesetzt heisst: abgeschlossen, ausbezahlt, unveraenderlich. */
   erledigtAm?: string
   notiz?: string
+  /**
+   * Seit 2027: Ufuk und Deniz zu zweit, ohne Bora. Jeder bekommt seine
+   * Vorleistungen zurueck, der Gewinn geht halbe-halbe - auch ein Verlust.
+   * Fehlt bei den alten Abrechnungen mit Bora; die bleiben, wie sie sind.
+   */
+  modell?: 'zweier'
+  /** Wer das Kundengeld eingenommen hat und deshalb dem anderen ueberweist. */
+  einkassiertVon?: Beteiligter
 
   auftraege: AbrechnungAuftrag[]
   posten: AbrechnungPosten[]
