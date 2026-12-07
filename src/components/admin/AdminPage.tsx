@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { kostensaetzeLaden } from '../../lib/einstellungen'
 import type { AdminStatus, Bestellung, BestellAenderung } from '../../types'
-import { ABSCHNITTE, erweiterbarePakete, nachAbschnitt, nachPaket, type Abschnitt } from '../../lib/phasen'
-import type { AdminTexte } from './sprache'
+import { formatChf } from '../../lib/format'
 import {
   abmelden,
   adminStatus,
@@ -13,16 +12,27 @@ import {
   ladeBestellungen,
 } from '../../lib/adminApi'
 import { shopConfig } from '../../data/shopConfig'
-import { BestellKarte } from './BestellKarte'
-import { PaketKarte } from './PaketKarte'
 import { Bestellauftrag } from './Bestellauftrag'
 import { Offerte } from './Offerte'
 import { Quittung } from './Quittung'
 import { NeueBestellung } from './NeueBestellung'
 import { SprachRahmen } from './SprachRahmen'
 import { AdminBereiche, type AdminBereich } from './AdminBereiche'
-import { fuelle, useSprache } from './sprache'
+import { useSprache } from './sprache'
+import { AuftraegeListe, type MenueAktion } from '../auftraege/AuftraegeListe'
+import {
+  AblaufDialog,
+  AbsageDialog,
+  BewertungDialog,
+  KundeDialog,
+  LoeschDialog,
+  NetzeDialog,
+  NotizDialog,
+} from '../auftraege/AuftragDialoge'
+import { Dialog } from '../finanzen/Dialog'
 import './AdminPage.css'
+import '../finanzen/Finanzen.css'
+import '../auftraege/Auftraege.css'
 
 interface AdminPageProps {
   onBack: () => void
@@ -35,68 +45,20 @@ interface AdminPageProps {
 }
 
 /**
- * Die Uebersicht folgt dem Workflow des Betreibers: die Phasen in seiner
- * Reihenfolge, dazu das Archiv. Jede Bestellung steht in genau einem
- * Abschnitt, und zwar in dem, den ihr `status` nennt. Nichts wird mehr
- * abgeleitet – jede Bewegung ist ein Klick, auf der Karte oder auf der
- * Runde.
- *
- * Der vorige Aufbau gruppierte nach "wer ist dran" (bei dir, bei Bora, beim
- * Kunden). Das war fuer den einen Menschen, der hier arbeitet,
- * unuebersichtlich: Er denkt in seinem Ablauf je Bestellung.
+ * Die Auftraege (Verkaufs-CRM). Seit Dezember 2026 eine kompakte Liste,
+ * nach Phase gruppiert; bearbeitet wird in Fenstern hinter dem Menue einer
+ * Zeile. Pakete gibt es nicht mehr: Jeder Auftrag geht einzeln zum
+ * Lieferanten.
  */
-function abschnittTexte(t: AdminTexte): Record<Abschnitt, { titel: string; satz: string }> {
-  return {
-    neu: { titel: t.phaseNeu, satz: t.phaseNeuSatz },
-    klaerung: { titel: t.phaseKlaerung, satz: t.phaseKlaerungSatz },
-    offerte: { titel: t.phaseOfferte, satz: t.phaseOfferteSatz },
-    zusage: { titel: t.phaseZusage, satz: t.phaseZusageSatz },
-    bestellen: { titel: t.phaseBestellen, satz: t.phaseBestellenSatz },
-    bora: { titel: t.phaseBora, satz: t.phaseBoraSatz },
-    ausliefern: { titel: t.phaseAusliefern, satz: t.phaseAusliefernSatz },
-    archiv: { titel: t.phaseArchiv, satz: t.phaseArchivSatz },
-  }
-}
-
-/**
- * Nur im Backlog "Bereit zum Bestellen" gibt es ein Kaestchen: Dort lassen
- * sich mehrere zugesagte Auftraege zu einem Paket zusammenfuehren – ein
- * Etikett, ein gemeinsamer Bestelltalon, eine Sendung. Sonst wird jeder
- * Auftrag fuer sich gefuehrt.
- *
- * Genau deshalb ist der Backlog eine eigene Phase: Gebuendelt wird, was noch
- * nicht bei Bora liegt. Was dort liegt, laesst sich nicht mehr buendeln.
- */
-const MIT_KAESTCHEN: readonly Abschnitt[] = ['bestellen']
-
-/**
- * Wo Pakete als EIN Eintrag erscheinen: dort, wo es sie gibt. Im Archiv
- * nicht – eine abgesagte Bestellung traegt ihr altes Etikett vielleicht
- * noch, aber als Paket gefuehrt wird sie nicht mehr.
- */
-const MIT_PAKETEN: readonly Abschnitt[] = ['bestellen', 'bora']
-
-/** Das naechste freie Paket-Etikett: P-<Jahr>-<laufende Nummer>. */
-function naechstesPaket(bestellungen: Bestellung[]): string {
-  const jahr = new Date().getFullYear()
-  const praefix = `P-${jahr}-`
-  const hoechste = bestellungen
-    .map((b) => b.paket ?? '')
-    .filter((p) => p.startsWith(praefix))
-    .map((p) => Number(p.slice(praefix.length)))
-    .filter((n) => Number.isFinite(n))
-    .reduce((a, b) => Math.max(a, b), 0)
-  return `${praefix}${String(hoechste + 1).padStart(2, '0')}`
-}
-
-/** Was gerade als Talon offen ist: welche Auftraege, als Anfrage oder Bestellung. */
+/** Was gerade als Talon offen ist: ein Auftrag, als Preisanfrage oder Bestellung. */
 interface OffenesBlatt {
   ids: string[]
   art: 'anfrage' | 'bestellung'
   nummer: string
-  /** Folgt das Blatt einer Sendung, die schon bei Bora liegt? */
-  nachtrag?: boolean
 }
+
+/** Welches Fenster gerade ueber der Liste offen ist. */
+type Fenster = { id: string; art: 'kunde' | 'netze' | 'ablauf' | 'notiz' | 'absagen' | 'loeschen' | 'bewertung' }
 
 /**
  * Der Adminbereich. Die aeussere Huelle setzt nur den Sprachrahmen; die
@@ -118,18 +80,13 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
   const [laedt, setLaedt] = useState(true)
   const [sendet, setSendet] = useState(false)
   const [erfassen, setErfassen] = useState(false)
-  /** Welche Auftraege fuers naechste Paket angekreuzt sind. */
-  const [auswahl, setAuswahl] = useState<string[]>([])
   /** Welcher Talon gerade offen ist. */
   const [blatt, setBlatt] = useState<OffenesBlatt | null>(null)
-  /** Wohin die Auswahl soll: leer heisst "neues Paket", sonst ein Etikett. */
-  const [zielPaket, setZielPaket] = useState('')
+  const [fenster, setFenster] = useState<Fenster | null>(null)
   /** Welche Bestellung gerade als Offerte angezeigt wird. */
   const [offeneOfferte, setOffeneOfferte] = useState<string | null>(null)
   /** Welche Bestellung gerade als Quittung angezeigt wird. */
   const [offeneQuittung, setOffeneQuittung] = useState<string | null>(null)
-  /* Nur das Archiv startet zugeklappt: Die Phasen sind die Arbeit. */
-  const [zugeklappt, setZugeklappt] = useState<Abschnitt[]>(['archiv'])
   const { t } = useSprache()
 
   const laden = useCallback(async () => {
@@ -271,111 +228,30 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
   }
 
   const demo = status.demo === true
-  const gruppen = nachAbschnitt(bestellungen)
-  const zuTun = bestellungen.length - gruppen.get('archiv')!.length
-  const gewaehlte = bestellungen.filter((b) => auswahl.includes(b.id))
-
-  const waehle = (id: string, an: boolean) =>
-    setAuswahl((liste) => (an ? [...liste, id] : liste.filter((x) => x !== id)))
-
-  /** Die Auftraege, die mit diesem dasselbe Paket-Etikett tragen (ihn selbst eingeschlossen). */
-  const paketVon = (b: Bestellung): Bestellung[] =>
-    b.paket ? bestellungen.filter((x) => x.paket === b.paket) : [b]
-
-  /* Die Regel steht in src/lib/phasen.ts, damit sie geprueft werden kann. */
-  const offenePakete = erweiterbarePakete(bestellungen)
 
   /**
-   * Zusammenfuehren: Alle Gewaehlten bekommen dasselbe Etikett, dann geht
-   * der gemeinsame Bestelltalon auf. Das Etikett ist der ganze Zustand –
-   * es gibt kein Paket ausser den Auftraegen, die es tragen.
-   *
-   * Das Ziel ist waehlbar: ein neues Etikett, oder eines, das es schon gibt.
-   * Der zweite Fall ist der haeufige – es kommt eine Bestellung herein,
-   * waehrend das Paket fuer die naechste Sendung schon steht.
+   * Ein Menuepunkt. Die Schritte im Ablauf gehen direkt an den Server;
+   * "Beim Lieferanten bestellt" setzt Phase und Stempel zusammen, wie
+   * frueher "bei Bora bestellt" - nur ohne Paket.
    */
-  const zusammenfuehren = async () => {
-    // Ein inzwischen weitergezogenes Ziel darf nicht stillschweigend ein
-    // neues Paket werden: Dann lieber nichts tun und die Leiste stehen lassen.
-    if (zielPaket && !offenePakete.some((p) => p.etikett === zielPaket)) {
-      setFehler(t.paketZielWeg)
-      setZielPaket('')
+  const aktion = async (b: Bestellung, a: MenueAktion) => {
+    const nummer = b.referenz || b.id
+    if (a.art === 'offerte') return setOffeneOfferte(b.id)
+    if (a.art === 'quittung') return setOffeneQuittung(b.id)
+    if (a.art === 'anfrageBlatt') return setBlatt({ ids: [b.id], art: 'anfrage', nummer })
+    if (a.art === 'bestellBlatt') return setBlatt({ ids: [b.id], art: 'bestellung', nummer })
+    if (a.art === 'schritt') {
+      const tat = a.knopf.tat
+      try {
+        if (tat === 'boraBestellt') await handleAendern(b.id, { status: 'bora', bestellt: true })
+        else if (typeof tat === 'object') await handleAendern(b.id, tat)
+      } catch {
+        // handleAendern zeigt den Fehler an und laedt neu.
+      }
       return
     }
-    const etikett = zielPaket || naechstesPaket(bestellungen)
-    const ziel = offenePakete.find((p) => p.etikett === etikett)
-    const nachtrag = ziel?.beiBora === true
-    try {
-      /*
-       * Nur Auftraege ohne Paket. Das Kaestchen gibt es fuer die anderen
-       * gar nicht; der Riegel steht hier ein zweites Mal, weil eine Auswahl
-       * eine Weile im Zustand liegen kann – etwa wenn inzwischen ein anderes
-       * Fenster denselben Auftrag gebuendelt hat.
-       */
-      const frisch = gewaehlte.filter((x) => !x.paket)
-      for (const b of frisch) {
-        /*
-         * DER NACHZUEGLER ZIEHT MIT. Haengt er an einem Paket, das schon bei
-         * Bora liegt, bekommt er denselben Stempel – sonst stuende er allein
-         * im Backlog und saehe aus, als waere er noch nicht bestellt, obwohl
-         * er in derselben Kiste zurueckkommt.
-         */
-        await handleAendern(b.id, nachtrag ? { paket: etikett, bestellt: true } : { paket: etikett })
-      }
-      setAuswahl([])
-      setZielPaket('')
-      /*
-       * WAS AUF DEN TALON KOMMT, haengt daran, ob Bora das Paket schon hat.
-       *
-       * Hat er es noch nicht, kommt das GANZE Paket aufs Blatt – die neuen
-       * Auftraege und die, die schon drin waren. Ein Talon mit nur den
-       * Nachzueglern waere ein zweites Blatt zur selben Kiste, und Bora
-       * haette zwei Listen fuer eine Sendung.
-       *
-       * Hat er es schon, ist es genau umgekehrt: Die erste Liste liegt bei
-       * ihm und er arbeitet sie ab. Dann darf nur das Neue aufs Blatt, als
-       * Nachtrag gekennzeichnet – ein zweites Mal das ganze Paket waere die
-       * Aufforderung, alles noch einmal zu bauen.
-       */
-      const schon = bestellungen.filter((b) => b.paket === etikett).map((b) => b.id)
-      const ids = nachtrag ? frisch.map((b) => b.id) : [...new Set([...schon, ...frisch.map((b) => b.id)])]
-      setBlatt({ ids, art: 'bestellung', nummer: etikett, nachtrag })
-    } catch {
-      // handleAendern hat den Fehler schon angezeigt und neu geladen.
-    }
+    setFenster({ id: b.id, art: a.art })
   }
-
-  /**
-   * Eine Bestellkarte. Als Funktion und nicht zweimal geschrieben: Sie steht
-   * einmal frei in der Liste und einmal im aufgeklappten Paket, und zwei
-   * Fassungen derselben Karte laufen auseinander, sobald jemand an einer
-   * davon etwas aendert.
-   */
-  const karte = (b: Bestellung, abschnitt: Abschnitt, imPaket = false) => (
-    <BestellKarte
-      key={b.id}
-      bestellung={b}
-      abschnitt={abschnitt}
-      paket={paketVon(b)}
-      montageProNetz={shopConfig.montageChf}
-      onAendern={handleAendern}
-      onLoeschen={handleLoeschen}
-      onOfferte={setOffeneOfferte}
-      onQuittung={setOffeneQuittung}
-      onBlatt={(ids, art, nummer) => setBlatt({ ids, art, nummer })}
-      gewaehlt={auswahl.includes(b.id)}
-      /*
-        Kein Kaestchen, wenn der Auftrag schon ein Paket traegt: Ein zweites
-        Zusammenfuehren schriebe ihm ein neues Etikett und riss ihn damit
-        still aus dem alten Paket heraus – die anderen Auftraege blieben unter
-        der alten Kennung zurueck, und auf zwei Talons stuenden Netze, die in
-        derselben Kiste liegen. Wer umpacken will, nimmt ihn erst aus dem
-        Paket.
-      */
-      onWahl={MIT_KAESTCHEN.includes(abschnitt) && !b.paket ? waehle : undefined}
-      imPaket={imPaket}
-    />
-  )
 
   const offerte = offeneOfferte ? bestellungen.find((b) => b.id === offeneOfferte) : undefined
   if (offerte) {
@@ -407,60 +283,35 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
     return (
       <section className="section">
         <div className="shell">
-          <Bestellauftrag
-            bestellungen={drauf}
-            art={blatt.art}
-            nummer={blatt.nummer}
-            nachtrag={blatt.nachtrag}
-            onZurueck={() => setBlatt(null)}
-          />
+          <Bestellauftrag bestellungen={drauf} art={blatt.art} nummer={blatt.nummer} onZurueck={() => setBlatt(null)} />
         </div>
       </section>
     )
+  }
+
+  const imFenster = fenster ? bestellungen.find((b) => b.id === fenster.id) : undefined
+  const schliessen = () => setFenster(null)
+  const fensterTitel: Record<Fenster['art'], string> = {
+    kunde: t.aMenueKunde,
+    netze: t.aMenueNetze,
+    ablauf: t.aMenueAblauf,
+    notiz: t.aMenueNotiz,
+    absagen: t.knopfAbsagen,
+    loeschen: t.datenLoeschen,
+    bewertung: t.bewertungTitel,
   }
 
   return (
     <section className="section admin">
       <div className="shell">
         <AdminBereiche aktiv="auftraege" onWechsel={onWechsel} onAktualisieren={() => void laden()} />
-        <div className="admin__kopf">
-          <div>
-            <h1>{t.bestellungen}</h1>
-            <p className="admin__zusammenfassung">
-              {bestellungen.length} {t.insgesamt} · {zuTun} {t.zuTun}
-            </p>
-          </div>
-          <div className="admin__werkzeuge">
-            <button type="button" className="btn" onClick={() => setErfassen((e) => !e)}>
-              {erfassen ? t.erfassenSchliessen : t.bestellungErfassen}
-            </button>
-            {!demo && (
-              <button
-                type="button"
-                className="btn btn--quiet"
-                onClick={async () => {
-                  await abmelden()
-                  setStatus((s) => (s ? { ...s, angemeldet: false } : s))
-                  setBestellungen([])
-                }}
-              >
-                {t.abmelden}
-              </button>
-            )}
-            <button type="button" className="btn btn--quiet" onClick={onBack}>
-              {t.zurSeite}
-            </button>
-          </div>
-        </div>
 
         {fehler && <p className="form-status form-status--error">{fehler}</p>}
 
         {/*
-          Der Balken der Testumgebung. Er steht ueber der Liste und nicht in
-          einer Ecke: Wer hier arbeitet, soll keinen Moment glauben, er sehe
-          echte Bestellungen – und umgekehrt soll auf der echten Seite nie
-          dieser Balken stehen koennen. Die Bedingung dafuer trifft allein der
-          Server, siehe api/_demo.ts.
+          Der Balken der Testumgebung. Wer hier arbeitet, soll keinen Moment
+          glauben, er sehe echte Bestellungen. Die Bedingung dafuer trifft
+          allein der Server, siehe api/_demo.ts.
         */}
         {demo && (
           <div className="admin__demo">
@@ -485,118 +336,58 @@ function AdminMaske({ onBack, onWechsel }: AdminPageProps) {
           </div>
         )}
 
-        {/*
-          Die Leiste erscheint erst, wenn etwas gewaehlt ist. Sie steht oben
-          und nicht unten: Wer eine Runde zusammenstellt, klickt durch die
-          Liste und will danach nicht ans Seitenende scrollen.
-        */}
-        {gewaehlte.length > 0 && (
-          <div className="admin__runde">
-            <span>
-              <strong>{gewaehlte.length}</strong> {gewaehlte.length === 1 ? t.bestellung : t.bestellungen} {t.fuerPaketGewaehlt}
-            </span>
-            {/*
-              Die Wahl erscheint erst, wenn es etwas zu waehlen gibt. Gibt es
-              kein offenes Paket, ist "neu" die einzige Moeglichkeit – ein
-              Auswahlfeld mit einem einzigen Eintrag waere eine Frage, auf die
-              es nur eine Antwort gibt.
-            */}
-            {offenePakete.length > 0 && (
-              <label className="admin__termin">
-                <span>{t.paketZiel}</span>
-                <select className="input" value={zielPaket} onChange={(e) => setZielPaket(e.target.value)}>
-                  <option value="">{t.paketNeu}</option>
-                  {offenePakete.map((p) => (
-                    <option key={p.etikett} value={p.etikett}>
-                      {fuelle(t.paketMitAnzahl, { paket: p.etikett, n: p.anzahl })}
-                      {p.beiBora ? ` · ${t.paketBeiBora}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button type="button" className="btn" onClick={zusammenfuehren}>
-              {zielPaket ? fuelle(t.paketDazu, { paket: zielPaket }) : t.paketNeuAnlegen}
+        <AuftraegeListe bestellungen={bestellungen} onAktion={(b, a) => void aktion(b, a)} onErfassen={() => setErfassen(true)} />
+
+        {!demo && (
+          <p className="aliste__fuss">
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={async () => {
+                await abmelden()
+                setStatus((s) => (s ? { ...s, angemeldet: false } : s))
+                setBestellungen([])
+              }}
+            >
+              {t.aAbmelden}
             </button>
-            <button type="button" className="btn btn--quiet" onClick={() => setAuswahl([])}>
-              {t.auswahlAufheben}
-            </button>
-            {/*
-              DER WARNSATZ STEHT NUR DA, WENN ER GILT. Ein Paket bei Bora zu
-              erweitern ist kein Fehler, aber es setzt ein Telefonat voraus -
-              und der Talon sieht anders aus. Beides gehoert hierhin, in dem
-              Moment, in dem das Ziel gewaehlt ist.
-            */}
-            <span className="admin__detail">
-              {offenePakete.find((p) => p.etikett === zielPaket)?.beiBora
-                ? t.paketNachtragSatz
-                : t.paketSatz}
-            </span>
-          </div>
+          </p>
         )}
 
         {erfassen && (
-          <NeueBestellung
-            montageProNetz={shopConfig.montageChf}
-            onAbbrechen={() => setErfassen(false)}
-            onFertig={async () => {
-              setErfassen(false)
-              await laden()
-            }}
-          />
+          <Dialog titel={t.aErfassenTitel} breit onSchliessen={() => setErfassen(false)}>
+            <NeueBestellung
+              montageProNetz={shopConfig.montageChf}
+              onAbbrechen={() => setErfassen(false)}
+              onFertig={async () => {
+                setErfassen(false)
+                await laden()
+              }}
+            />
+          </Dialog>
         )}
 
-        {ABSCHNITTE.map((abschnitt) => {
-          const treffer = gruppen.get(abschnitt)!
-          const texte = abschnittTexte(t)[abschnitt]
-          const zu = zugeklappt.includes(abschnitt)
-          const nummer = abschnitt === 'archiv' ? null : ABSCHNITTE.indexOf(abschnitt) + 1
-
-          return (
-            <section className={`admin__block admin__block--${abschnitt}`} key={abschnitt}>
-              <button
-                type="button"
-                className="admin__block-kopf"
-                aria-expanded={!zu}
-                onClick={() =>
-                  setZugeklappt((liste) => (zu ? liste.filter((x) => x !== abschnitt) : [...liste, abschnitt]))
-                }
-              >
-                <h2>
-                  {nummer !== null && <span className="admin__phase-nummer">{nummer}</span>}
-                  {texte.titel} <span className="admin__zahl">{treffer.length}</span>
-                </h2>
-                <p>{texte.satz}</p>
-              </button>
-
-              {!zu && treffer.length > 0 && (
-                <ul className="admin__karten">
-                  {(MIT_PAKETEN.includes(abschnitt)
-                    ? nachPaket(treffer)
-                    : treffer.map((b) => ({ art: 'einzeln' as const, bestellung: b }))
-                  ).map((eintrag) =>
-                    eintrag.art === 'paket' ? (
-                      <PaketKarte
-                        key={eintrag.paket}
-                        paket={eintrag.paket}
-                        bestellungen={eintrag.bestellungen}
-                        abschnitt={abschnitt}
-                        onAendern={handleAendern}
-                        onBlatt={(ids, art, nummer) => setBlatt({ ids, art, nummer })}
-                      >
-                        {eintrag.bestellungen.map((b) => karte(b, abschnitt, true))}
-                      </PaketKarte>
-                    ) : (
-                      karte(eintrag.bestellung, abschnitt)
-                    ),
-                  )}
-                </ul>
+        {fenster && imFenster && (
+          <Dialog
+            titel={imFenster.kunde.name}
+            untertitel={`${fensterTitel[fenster.art]} · ${imFenster.referenz || imFenster.id} · ${formatChf(imFenster.summeChf)}`}
+            breit={fenster.art === 'netze'}
+            onSchliessen={schliessen}
+          >
+            <div className="admin adialog">
+              {fenster.art === 'kunde' && <KundeDialog b={imFenster} onAendern={(a) => handleAendern(imFenster.id, a)} onFertig={schliessen} />}
+              {fenster.art === 'netze' && (
+                <NetzeDialog b={imFenster} onAendern={(a) => handleAendern(imFenster.id, a)} onFertig={schliessen}
+                  montageProNetz={shopConfig.montageChf} />
               )}
-
-              {!zu && treffer.length === 0 && <p className="admin__leer">{t.nichtsHier}</p>}
-            </section>
-          )
-        })}
+              {fenster.art === 'ablauf' && <AblaufDialog b={imFenster} onAendern={(a) => handleAendern(imFenster.id, a)} onFertig={schliessen} />}
+              {fenster.art === 'notiz' && <NotizDialog b={imFenster} onAendern={(a) => handleAendern(imFenster.id, a)} onFertig={schliessen} />}
+              {fenster.art === 'absagen' && <AbsageDialog onAendern={(a) => handleAendern(imFenster.id, a)} onFertig={schliessen} />}
+              {fenster.art === 'loeschen' && <LoeschDialog onLoeschen={() => void handleLoeschen(imFenster.id)} onFertig={schliessen} />}
+              {fenster.art === 'bewertung' && <BewertungDialog b={imFenster} />}
+            </div>
+          </Dialog>
+        )}
       </div>
     </section>
   )

@@ -131,8 +131,8 @@ const PAARE = {
   ],
   phaseBestellen: ['Bereit zum Bestellen', 'Siparişe hazır'],
   phaseBestellenSatz: [
-    'Zugesagt, aber noch nicht bei Bora. Mehrere Aufträge zu einem Paket zusammenführen und als Ganzes bestellen.',
-    'Onaylandı ama henüz Bora’da değil. Birden fazla siparişi tek pakette birleştirip bir bütün olarak sipariş edin.',
+    'Zugesagt, aber noch nicht beim Lieferanten bestellt.',
+    'Onaylandı ama henüz tedarikçiye sipariş verilmedi.',
   ],
   phaseBora: ['Beim Lieferanten', 'Tedarikçide'],
   phaseBoraSatz: [
@@ -266,7 +266,7 @@ const PAARE = {
   /* --- Knoepfe je Phase -------------------------------------------------- */
   knopfAngenommen: ['Angenommen – Auftrag klären', 'Kabul edildi – siparişi netleştir'],
   knopfGeprueftBestellen: ['Geprüft – bereit zum Bestellen', 'Kontrol edildi – siparişe hazır'],
-  knopfBeiBoraBestellt: ['Bei Bora bestellt', 'Bora’ya sipariş verildi'],
+  knopfBeiBoraBestellt: ['Beim Lieferanten bestellt', 'Tedarikçiye sipariş verildi'],
   knopfPaketBestellt: ['Ganzes Paket bei Bora bestellt', 'Tüm paketi Bora’ya sipariş ver'],
   knopfKlaerungFertig: ['Auftrag geklärt – Angebot rechnen', 'Sipariş netleşti – teklifi hesapla'],
   knopfOfferteAnzeigen: ['Offerte anzeigen', 'Teklifi göster'],
@@ -369,7 +369,7 @@ const PAARE = {
   bestellungAnlegen: ['Bestellung anlegen', 'Siparişi oluştur'],
 
   /* --- Talon an Bora: Preisanfrage oder Bestellung ----------------------- */
-  preisanfrageAnzeigen: ['Preisanfrage an Bora anzeigen', 'Bora’ya fiyat talebini göster'],
+  preisanfrageAnzeigen: ['Preisanfrage an Lieferanten anzeigen', 'Tedarikçiye fiyat talebini göster'],
   bestelltalonAnzeigen: ['Bestelltalon anzeigen', 'Sipariş fişini göster'],
   bestelltalonPaket: ['Bestelltalon für das Paket anzeigen', 'Paketin sipariş fişini göster'],
   entwurfBalken: ['ENTWURF – noch nicht verschickt', 'TASLAK – henüz gönderilmedi'],
@@ -378,7 +378,7 @@ const PAARE = {
   auftraegeAufDemBlatt: ['Aufträge auf diesem Blatt', 'Bu belgedeki siparişler'],
 
   /* --- Bei Bora: bestellt, unterwegs, Paket ------------------------------- */
-  bestelltBeiBora: ['Bei Bora bestellt', 'Bora’ya sipariş verildi'],
+  bestelltBeiBora: ['Beim Lieferanten bestellt', 'Tedarikçiye sipariş verildi'],
   unterwegs: ['Unterwegs', 'Yolda'],
   unterwegsPaket: ['Unterwegs – ganzes Paket', 'Yolda – tüm paket'],
   sendungsnummer: ['Sendungsnummer (freiwillig)', 'Gönderi numarası (isteğe bağlı)'],
@@ -527,8 +527,8 @@ const PAARE = {
   ],
   zInArbeit: ['In Arbeit', 'İşlemde'],
   zInArbeitHilfe: [
-    'Zugesagt und noch nicht ausgeliefert: bereit zum Bestellen oder bei Bora.',
-    'Onaylandı ama henüz teslim edilmedi: siparişe hazır veya Bora’da.',
+    'Zugesagt und noch nicht ausgeliefert: bereit zum Bestellen oder beim Lieferanten.',
+    'Onaylandı ama henüz teslim edilmedi: siparişe hazır veya tedarikçide.',
   ],
 
   zBetriebsergebnis: ['Betriebsergebnis', 'Faaliyet sonucu'],
@@ -900,6 +900,54 @@ const PAARE = {
   fNotiz: ['Notiz', 'Not'],
   fKennzahlen: ['Kennzahlen', 'Göstergeler'],
   fMitBora: ['mit Bora (bis 2026)', 'Bora ile (2026’ya kadar)'],
+
+  /* --- Aufträge ab Dezember 2026: eine Liste, Menü, Dialoge ---------------- */
+  aLaufend: ['Laufend', 'Devam eden'],
+  aSuchen: ['Suchen: Name, Referenz', 'Ara: isim, referans'],
+  aErfassen: ['+ Erfassen', '+ Ekle'],
+  aErfassenTitel: ['Auftrag erfassen', 'Sipariş gir'],
+  aAuftrag: ['Auftrag', 'Sipariş'],
+  aBetrag: ['Betrag CHF', 'Tutar CHF'],
+  aNaechsterSchritt: ['Nächster Schritt', 'Sonraki adım'],
+  aSeit: ['Seit', 'Süre'],
+  aTag: ['{n} Tag', '{n} gün'],
+  aTage: ['{n} Tage', '{n} gün'],
+  aKeineTreffer: ['Keine Aufträge gefunden.', 'Sipariş bulunamadı.'],
+  aNaechstNeu: ['Annehmen oder absagen', 'Kabul et veya iptal et'],
+  aNaechstNeuKatalog: ['Prüfen und bestellen', 'Kontrol et ve sipariş ver'],
+  aNaechstKlaerung: ['Klären und ausmessen', 'Netleştir ve ölç'],
+  aNaechstOfferte: ['Preise festlegen, Offerte senden', 'Fiyatları belirle, teklifi gönder'],
+  aNaechstOfferteRaus: ['Offerte senden', 'Teklifi gönder'],
+  aNaechstZusage: ['Warten auf Zusage', 'Onay bekleniyor'],
+  aNaechstNachfassen: ['Warten auf Zusage – nachfassen', 'Onay bekleniyor – takip et'],
+  aNaechstBestellen: ['Beim Lieferanten bestellen', 'Tedarikçiye sipariş ver'],
+  aNaechstLieferant: ['Warten auf Lieferung', 'Teslimat bekleniyor'],
+  aNaechstUnterwegs: ['Unterwegs', 'Yolda'],
+  aNaechstAusliefern: ['Ausliefern und kassieren', 'Teslim et ve tahsil et'],
+  aNaechstKassieren: ['Kassieren', 'Tahsil et'],
+  aNaechstUebergeben: ['Übergeben', 'Teslim et'],
+  aZahlungOffen: ['Onlinezahlung ausstehend', 'Online ödeme bekleniyor'],
+  aErledigt: ['Erledigt', 'Tamamlandı'],
+  aAbgesagt: ['Abgesagt', 'İptal edildi'],
+  aMenueKunde: ['Kunde & Termine', 'Müşteri ve randevular'],
+  aMenueNetze: ['Netze & Preise', 'Sineklikler ve fiyatlar'],
+  aMenueAblauf: ['Ablauf & Zahlung', 'Süreç ve ödeme'],
+  aMenueNotiz: ['Notiz', 'Not'],
+  aMenueBewertung: ['Um Bewertung bitten', 'Değerlendirme iste'],
+  aTermine: ['Termine', 'Randevular'],
+  aBemerkungKunde: ['Bemerkung der Kundschaft', 'Müşterinin notu'],
+  aAblaufSatz: [
+    'Haken setzt das Datum auf heute. Die Phase ändert sich über «Nächster Schritt» im Menü.',
+    'İşaret tarihi bugüne ayarlar. Aşama menüdeki «Sonraki adım» ile değişir.',
+  ],
+  aAnfrageEingegangen: ['Anfrage eingegangen', 'Talep geldi'],
+  aOfferteGesendet: ['Offerte gesendet', 'Teklif gönderildi'],
+  aZusageKunde: ['Zusage vom Kunden', 'Müşteri onayı'],
+  aAusgeliefert: ['Ausgeliefert / montiert', 'Teslim edildi / monte edildi'],
+  aKundeBezahlt: ['Kunde hat bezahlt', 'Müşteri ödedi'],
+  aOnlineBezahlt: ['Online bezahlt: {betrag} am {datum}', 'Online ödendi: {betrag}, {datum}'],
+  aGespeichert: ['Gespeichert', 'Kaydedildi'],
+  aAbmelden: ['Abmelden', 'Çıkış yap'],
 } as const satisfies Record<string, Paar>
 
 export type AdminTexte = { [K in keyof typeof PAARE]: string }

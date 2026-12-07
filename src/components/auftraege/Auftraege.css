@@ -1,0 +1,275 @@
+/*
+ * Der Bereich "Auftraege" ab Dezember 2026: eine Liste, nach Phase
+ * gruppiert. Baut auf Finanzen.css auf (Block, Reiter, Tabelle, Menue,
+ * Dialog), damit beide Bereiche gleich aussehen.
+ */
+
+.aliste__werkzeuge {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.aliste__suche {
+  max-width: 17rem;
+  min-height: 36px;
+}
+
+.aliste__gruppe td,
+.aliste__gruppe-karte {
+  padding: 14px var(--space-2) 5px;
+  border-bottom: 2px solid var(--accent-soft);
+  background: none;
+  color: var(--accent-ink);
+  font-size: var(--step--2);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.aliste__gruppe:first-child td {
+  padding-top: 8px;
+}
+
+/* Der Punkt vor dem Titel: die Phase als Farbe, ohne einen Balken daraus zu machen. */
+.aliste__gruppe td::before,
+.aliste__gruppe-karte::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+.aliste__gruppe em,
+.aliste__gruppe-karte em {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+/* Leere Phasen bleiben sichtbar, treten aber zurueck. */
+.aliste__gruppe--leer td,
+.aliste__gruppe-karte.aliste__gruppe--leer {
+  padding-top: 8px;
+  border-bottom-color: var(--border);
+  color: var(--text-subtle);
+  font-weight: 600;
+}
+
+.aliste__gruppe--leer td::before,
+.aliste__gruppe-karte.aliste__gruppe--leer::before {
+  background: var(--border-strong);
+}
+
+.aliste__gruppe--leer em {
+  background: var(--surface-raised);
+  color: var(--text-subtle);
+}
+
+.aliste__zeile td {
+  transition: background-color 0.12s;
+}
+
+.aliste__zeile:hover td {
+  background: var(--surface-raised);
+}
+
+.aliste__zeile .fmenue__knopf {
+  border-color: transparent;
+  background: transparent;
+}
+
+.aliste__zeile:hover .fmenue__knopf,
+.aliste__zeile .fmenue__knopf[aria-expanded='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.aliste__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aliste__name:hover {
+  text-decoration: underline;
+}
+
+.aliste__schritt,
+.aliste__seit {
+  color: var(--text-muted);
+}
+
+.aliste__seit {
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aliste__schritt--spaet {
+  color: var(--danger-ink);
+}
+
+.aliste__fuss {
+  margin: var(--space-2) 0 0;
+  text-align: right;
+}
+
+/* Das Menue ist laenger als in den Finanzen: Trennlinien und ein Hauptschritt. */
+.amenue {
+  min-width: 15rem;
+}
+
+.amenue hr {
+  width: 100%;
+  margin: 3px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.amenue hr:first-child,
+.amenue hr:last-child,
+.amenue hr + hr {
+  display: none;
+}
+
+.amenue button.amenue__haupt {
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
+.amenue button small {
+  display: block;
+  color: var(--danger-ink);
+  font-size: var(--step--2);
+  font-weight: 400;
+}
+
+.amenue button:disabled {
+  color: var(--text-subtle);
+  cursor: default;
+}
+
+/* --- Fenster -------------------------------------------------------------- */
+
+.adialog h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--step--2);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.adialog h3:first-child {
+  margin-top: 0;
+}
+
+.adialog__zweier {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.adialog__feld {
+  display: grid;
+  gap: 2px;
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+
+.adialog__feld--breit {
+  margin-top: var(--space-2);
+}
+
+.adialog__text {
+  margin: 0;
+  font-size: var(--step--1);
+  white-space: pre-wrap;
+}
+
+.adialog__wahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.aablauf {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+
+.aablauf__zeile {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px var(--space-2);
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.aablauf__zeile input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.aablauf__punkt {
+  width: 14px;
+  height: 14px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.aablauf__datum {
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aablauf__sendung {
+  grid-column: 2 / -1;
+  min-height: 34px;
+}
+
+@media (max-width: 40rem) {
+  .aliste__tabelle {
+    display: none;
+  }
+
+  .aliste__werkzeuge {
+    flex-basis: 100%;
+  }
+
+  .aliste__suche {
+    flex: 1;
+    max-width: none;
+  }
+
+  .adialog__zweier {
+    grid-template-columns: 1fr;
+  }
+}
